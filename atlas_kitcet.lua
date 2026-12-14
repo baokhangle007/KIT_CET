@@ -1,3 +1,9 @@
+-- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
+_G.KitcetXmasYear = function()
+	local t = os.date("*t")
+	return t.month >= 10 and t.year or t.year - 1
+end
+
 -- Apply branding before the startup guard, including an already-running window.
 do
 	local titleText = "Kit Cét"
@@ -3225,6 +3231,7 @@ connections:Add("stopdrag", UserInputService.InputEnded:Connect(function(n)
 end))
 
 	local title = "Kit Cét"
+	_G.KitcetCtl = {} -- KIT_CET: sổ đăng ký mọi công tắc/thanh trượt/dropdown cho điều khiển từ xa
 	local uicolor = _G.uicolor and _G.uicolor or Color3.fromRGB(204, 122, 31)
 	local isDesktop = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
 
@@ -4527,6 +4534,9 @@ end))
 				end
 
 				table.insert(fieldClones, { text, clone, clone4 })
+				if _G.KitcetCtl and type(rawTitle) == "string" and not _G.KitcetCtl[string.lower(rawTitle)] then
+					_G.KitcetCtl[string.lower(rawTitle)] = { kind = "switch", api = switchApi, title = rawTitle }
+				end
 				return switchApi
 			end
 
@@ -5068,6 +5078,9 @@ end))
 
 				dropdowns[dropdownApi] = true
 				table.insert(fieldClones, { dropdownTitle, clone, clone4 })
+				if _G.KitcetCtl and type(rawTitle) == "string" and not _G.KitcetCtl[string.lower(rawTitle)] then
+					_G.KitcetCtl[string.lower(rawTitle)] = { kind = "dropdown", api = dropdownApi, title = rawTitle, cfg = configTable, key = configKey, cb = callback, multiple = multiple, items = items, keyed = itemsAreKeyed }
+				end
 				return dropdownApi
 			end
 
@@ -5153,6 +5166,9 @@ end))
 					end
 				end
 
+				if _G.KitcetCtl and type(sliderTitle) == "string" and not _G.KitcetCtl[string.lower(sliderTitle)] then
+					_G.KitcetCtl[string.lower(sliderTitle)] = { kind = "slider", api = sliderApi, title = sliderTitle, min = minValue, max = maxValue }
+				end
 				return sliderApi
 			end
 
@@ -70186,7 +70202,7 @@ end
 
 							if label == "Robo Bear" or label == "Bucko Bee" or label == "Riley Bee" then
 								for _, completedQuest in ipairs(playerData.Quests.Completed) do
-									if string.gsub(label, " ", "") .. "Xmas25" == completedQuest then
+									if string.gsub(label, " ", "") .. "Xmas" .. string.format("%02d", _G.KitcetXmasYear() % 100) == completedQuest then
 										alreadyDelivered = nil
 										break
 									end
@@ -70197,7 +70213,7 @@ end
 
 							if not alreadyDelivered then
 								for _, playerFlag in ipairs(playerData.Flags) do
-									if label .. "Xmas2025" == playerFlag then
+									if label .. "Xmas" .. _G.KitcetXmasYear() == playerFlag then
 										alreadyDelivered = true
 										break
 									end
@@ -79060,18 +79076,21 @@ Are you sure you want to enable it?]])
 						end
 					end
 					local folder = controls.config.AddFolder("Preset (KIT_CET)", true)
-					folder.AddButton("Preset: Treo đêm", function()
+					state.kitcetPresets = {}
+					state.kitcetPresets.dem = function()
 						pcall(function() controls["Super Anti Lag"].Set(true) end)
 						pcall(function() controls["Super Lag FPS"].Set(15) end)
 						pcall(function() controls["Super Lag View Distance"].Set(150) end)
 						presetNotify("🌙 Preset Treo đêm: Super Giảm Lag, 15 FPS, tầm nhìn 150")
-					end, 130)
-					folder.AddButton("Preset: Chơi bình thường", function()
+					end
+					state.kitcetPresets.thuong = function()
 						pcall(function() controls["Super Anti Lag"].Set(false) end)
 						pcall(function() controls["Super Lag FPS"].Set(60) end)
 						pcall(function() controls["Super Lag View Distance"].Set(1000) end)
 						presetNotify("☀️ Preset Chơi bình thường: tắt Super Giảm Lag")
-					end, 160)
+					end
+					folder.AddButton("Preset: Treo đêm", state.kitcetPresets.dem, 130)
+					folder.AddButton("Preset: Chơi bình thường", state.kitcetPresets.thuong, 160)
 				end kitcetPresetInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetDiscordInit()
@@ -79216,6 +79235,15 @@ Are you sure you want to enable it?]])
 								return key, control
 							end
 						end
+						-- Mọi công tắc / thanh trượt / dropdown trong menu (tên tiếng Anh hoặc tiếng Việt)
+						local registry = _G.KitcetCtl or {}
+						if registry[name] then return registry[name].title, registry[name].api, registry[name] end
+						for _, entry in pairs(registry) do
+							local ok, translated = pcall(ui.Tr, entry.title)
+							if ok and type(translated) == "string" and string.lower(translated) == name then
+								return entry.title, entry.api, entry
+							end
+						end
 						return nil
 					end
 
@@ -79243,6 +79271,10 @@ Are you sure you want to enable it?]])
 						table.insert(lines, string.format("⏱️ Đã chạy: %dh %02dm", math.floor(up / 3600), math.floor(up % 3600 / 60)))
 						table.insert(lines, "🚜 Autofarm: " .. (cfg.autofarm.enabled and "BẬT" or "TẮT") .. " | Field: " .. tostring(cfg.autofarm.field1))
 						table.insert(lines, "🧹 Anti Lag: " .. (cfg.antilag.main and "BẬT" or "TẮT") .. " | Super: " .. (cfg.antilag.super and "BẬT" or "TẮT"))
+						table.insert(lines, "📈 Tiến trình: " .. (cfg.toys.prog and "BẬT" or "TẮT") .. " | Bee: " .. tostring(state.bees or "?") .. " | Món tiếp: " .. tostring(state.legacyNextItem or "?"))
+						if state.kitcetErrors and #state.kitcetErrors > 0 then
+							table.insert(lines, "⚠️ Lỗi đã ghi: " .. #state.kitcetErrors .. " (gõ `!errors` để xem)")
+						end
 						table.insert(lines, "👥 Người trong server: " .. #game:GetService("Players"):GetPlayers())
 						return table.concat(lines, "\n")
 					end
@@ -79256,6 +79288,16 @@ Are you sure you want to enable it?]])
 						"`!antilag on|off` – bật/tắt Anti Lag",
 						"`!super on|off` – bật/tắt Super Giảm Lag",
 						"`!quests on|off` – bật/tắt nhiệm vụ Beesmas (Honey Bee, Bee Bear…)",
+						"`!prog on|off` – bật/tắt Tự động Tiến trình",
+						"`!errors` – xem 10 lỗi gần nhất của script",
+						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
+						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc (vd `!value Tween Speed 60`, `!value Target Build Blue`)",
+						"`!preset dem|thuong` – áp preset Treo đêm / Chơi bình thường",
+						"`!route blue|alt|reset` – đổi route Tiến trình (hoặc dán JSON sau `!route`)",
+						"`!inv` – số bee, Royal Jelly, Ticket, Treat, Stinger…",
+						"`!stopall` – tắt Autofarm + Tiến trình",
+						"`!reload` – tải lại script mới nhất từ GitHub",
+						"`!configs` / `!config <tên>` – xem / chuyển config",
 						"`!switch <tên công tắc> on|off` – bật/tắt bất kỳ công tắc nào trong menu (tên tiếng Anh, vd `!switch Auto Kill Vicious Bee on`)",
 						"`!set <mục.khoá> <giá trị>` / `!get <mục.khoá>` – sửa/xem config (vd `!set vars.tweenspeed 10`)",
 						"`!rejoin` – vào lại server | `!hop` – đổi server khác | `!leave` – thoát game",
@@ -79287,6 +79329,20 @@ Are you sure you want to enable it?]])
 						local v = dcOnOff(args[1])
 						if v == nil then return dcSend("Dùng: `!quests on` hoặc `!quests off`") end
 						dcSend(dcSetSwitch("Beesmas Quests", v))
+					end
+					dcCommands.prog = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!prog on` hoặc `!prog off`") end
+						dcSend(dcSetSwitch("Auto Progression", v))
+					end
+					dcCommands.errors = function()
+						local list = state.kitcetErrors or {}
+						if #list == 0 then return dcSend("✅ Chưa ghi nhận lỗi nào") end
+						local out = {}
+						for i = math.max(1, #list - 9), #list do
+							table.insert(out, string.sub(list[i], 1, 150))
+						end
+						dcSend("**10 lỗi gần nhất:**\n```\n" .. table.concat(out, "\n") .. "\n```")
 					end
 					dcCommands.switch = function(args)
 						local v = dcOnOff(args[#args])
@@ -79394,6 +79450,141 @@ Are you sure you want to enable it?]])
 						saveConfig()
 						task.wait(1)
 						localPlayer:Kick("KIT_CET: thoát theo lệnh Discord")
+					end
+
+					-- ===== Lệnh mở rộng: điều khiển mọi thứ từ xa =====
+					dcCommands.list = function(args)
+						local word = string.lower(table.concat(args, " "))
+						local names = {}
+						for _, entry in pairs(_G.KitcetCtl or {}) do
+							if word == "" or string.find(string.lower(entry.title), word, 1, true) then
+								table.insert(names, entry.title .. " (" .. (entry.kind == "switch" and "bật/tắt" or entry.kind == "slider" and "số" or "chọn") .. ")")
+							end
+						end
+						table.sort(names)
+						if #names == 0 then return dcSend("Không có mục nào chứa `" .. word .. "`") end
+						local out, size = {}, 0
+						for _, n in ipairs(names) do
+							if size + #n > 1700 then table.insert(out, "… còn " .. (#names - #out) .. " mục, thêm từ khoá để lọc"); break end
+							table.insert(out, n); size += #n + 1
+						end
+						dcSend("**" .. #names .. " mục:**\n" .. table.concat(out, "\n"))
+					end
+
+					dcCommands.value = function(args)
+						if #args < 2 then return dcSend("Dùng: `!value <tên> <giá trị>` (vd `!value Tween Speed 60`, `!value Target Build Blue`)") end
+						-- Tách "tên" và "giá trị": thử tên dài nhất trước để giá trị có thể có dấu cách
+						local key, api, entry, raw
+						for i = #args - 1, 1, -1 do
+							key, api, entry = dcFindControl(string.lower(table.concat(args, " ", 1, i)))
+							if api then raw = table.concat(args, " ", i + 1); break end
+						end
+						if not api then return dcSend("Không tìm thấy mục đó, gõ `!list <từ khoá>` để tìm") end
+						entry = entry or (_G.KitcetCtl or {})[string.lower(key)] or { kind = "switch" }
+						if entry.kind == "slider" then
+							local n = tonumber(raw)
+							if not n then return dcSend("`" .. key .. "` cần một con số") end
+							api.Set(n)
+							return dcSend("🎚️ `" .. key .. "` = **" .. tostring(math.clamp(n, entry.min or n, entry.max or n)) .. "**")
+						elseif entry.kind == "dropdown" then
+							if entry.multiple then return dcSend("`" .. key .. "` chọn nhiều mục, dùng `!set` thay thế") end
+							local wanted = string.lower(raw)
+							local picked = nil
+							local function try(item)
+								if string.lower(tostring(item)) == wanted then picked = item end
+							end
+							if entry.keyed then for k in pairs(entry.items or {}) do try(k) end else for _, v in ipairs(entry.items or {}) do try(v) end end
+							picked = picked or raw
+							if entry.cfg and entry.key then entry.cfg[entry.key] = picked end
+							api.Set(picked)
+							if entry.cb then pcall(entry.cb, picked) end
+							saveConfig()
+							return dcSend("📋 `" .. key .. "` = **" .. tostring(picked) .. "**")
+						else
+							local v = dcOnOff(raw)
+							if v == nil then return dcSend("`" .. key .. "` là công tắc, dùng on/off") end
+							return dcSend(dcSetSwitch(key, v))
+						end
+					end
+
+					dcCommands.preset = function(args)
+						local which = string.lower(args[1] or "")
+						local presets = state.kitcetPresets or {}
+						if which == "dem" or which == "đêm" or which == "night" then presets.dem()
+						elseif which == "thuong" or which == "thường" or which == "normal" then presets.thuong()
+						else return dcSend("Dùng: `!preset dem` hoặc `!preset thuong`") end
+						dcSend("✅ Đã áp preset `" .. which .. "`")
+					end
+
+					dcCommands.route = function(args)
+						local which = string.lower(args[1] or "")
+						local text = nil
+						if which == "blue" then
+							text = '[{"Type":"Codes","Data":["38217","BeesBuzz123","BopMaster","Connoisseur","Crawlers","777","Nectar","Roof","Wax"]},{"Type":"Codes","Data":"ClubBean","Bees":15},{"Type":"Codes","Data":"ThreeBeeVee","Bees":35},{"Type":"Field","Data":["Blue Flower Field","Bamboo Field","Pine Tree Forest"]},{"Type":"Event Bee","Data":["Tabby","Festive","Gummy","Vicious","Puppy","Photon","Cobalt","Crimson"]},{"Type":"Purchase","Data":["Backpack","Magnet","Canister","Vacuum","Belt Pocket","Compressor","Super-Scooper","Helmet","Port-O-Hive","Electro-Magnet","Honey Dipper","Propeller Hat","Looker Guard","Brave Guard","Hiking Boots","Belt Bag","Bubble Wand","Basic Sprinkler","PlasticPlanter","Beekeeper\'s Mask","Beekeeper\'s Boots","Mondo Belt Bag","Blue Port-O-Hive","Silver Soakers","Elite Blue Guard","CandyPlanter","Glider","Porcelain Dipper","Porcelain Port-O-Hive","Blue ClayPlanter","Bubble Mask","Cobalt Guard","Golden Gushers","TackyPlanter","Diamond Mask","Honeycomb Belt","Diamond Drenchers","Coconut Canister","PesticidePlanter","The Supreme Saturator","Gummy Boots","PetalPlanter"],"Craft":true}]'
+						elseif which == "alt" then
+							text = '[{"Type":"Codes","Data":["38217","BeesBuzz123","BopMaster","Connoisseur","Crawlers","777","Nectar","Roof","Wax"]},{"Type":"Codes","Data":"ClubBean","Bees":15},{"Type":"Codes","Data":"ThreeBeeVee","Bees":35},{"Type":"Field","Data":["Blue Flower Field","Bamboo Field","Pine Tree Forest"]},{"Type":"Event Bee","Data":["Gummy","Vicious"]},{"Type":"Purchase","Data":["Backpack","Magnet","Canister","Vacuum","Belt Pocket","Compressor","Super-Scooper","Helmet","Port-O-Hive","Electro-Magnet","Honey Dipper","Propeller Hat","Hiking Boots","Belt Bag","Bubble Wand","Basic Sprinkler","PlasticPlanter","Beekeeper\'s Mask","Beekeeper\'s Boots","Mondo Belt Bag","Blue Port-O-Hive","Silver Soakers","CandyPlanter","Blue ClayPlanter","Bubble Mask","Golden Gushers","Diamond Mask","Honeycomb Belt"],"Craft":true}]'
+						elseif which == "reset" or which == "default" then
+							cfg.toys.route = false
+							remoteData.time = nil
+							saveConfig()
+							return dcSend("↩️ Đã về route mặc định")
+						elseif string.sub(which, 1, 1) == "[" then
+							text = table.concat(args, " ")
+						else
+							return dcSend("Dùng: `!route blue` | `!route alt` | `!route reset` | `!route [json...]`")
+						end
+						local ok, route = pcall(HttpService.JSONDecode, HttpService, text)
+						if not ok or type(route) ~= "table" then return dcSend("Route JSON không hợp lệ") end
+						cfg.toys.route = route
+						remoteData.time = nil
+						saveConfig()
+						dcSend("🗺️ Đã nạp route `" .. which:sub(1, 20) .. "`. Bật bằng `!prog on`")
+					end
+
+					dcCommands.inv = function()
+						local data = gameApi:Cache() or {}
+						local eggs = data.Eggs or {}
+						local lines = { "🐝 Bee: " .. tostring(state.bees or "?") }
+						for _, item in ipairs({ "RoyalJelly", "Ticket", "Treat", "Stinger", "Gumdrops", "MagicBean", "Glue", "Oil", "Enzymes", "Glitter", "BlueExtract", "RedExtract", "StarJelly", "Present" }) do
+							if eggs[item] and eggs[item] > 0 then table.insert(lines, item .. ": " .. short(eggs[item])) end
+						end
+						dcSend("\n" .. table.concat(lines, "\n"))
+					end
+
+					dcCommands.stopall = function()
+						pcall(dcSetSwitch, "Autofarm", false)
+						pcall(dcSetSwitch, "Auto Progression", false)
+						dcSend("⏹️ Đã tắt Autofarm và Tự động Tiến trình")
+					end
+
+					local KITCET_URL = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua"
+					dcCommands.reload = function()
+						dcSend("♻️ Đang tải lại script từ GitHub…")
+						saveConfig()
+						task.wait(1)
+						_G.AtlasByBlubRequestedConfig = tostring(state.config) .. ".json"
+						loadstring(game:HttpGet(KITCET_URL))()
+					end
+
+					dcCommands.configs = function()
+						local names = {}
+						for _, path in ipairs(listfiles and listfiles("atlas") or {}) do
+							local n = string.match(path, "([^/\\]+)%.json$")
+							if n and n ~= "default" then table.insert(names, n) end
+						end
+						table.sort(names)
+						dcSend("📁 Config: " .. (#names > 0 and table.concat(names, ", ") or "(trống)") .. "\nĐang dùng: **" .. tostring(state.config) .. "**")
+					end
+
+					dcCommands.config = function(args)
+						local n = table.concat(args, " ")
+						if n == "" then return dcSend("Dùng: `!config <tên>` (gõ `!configs` để xem danh sách)") end
+						if not isfile("atlas/" .. n .. ".json") then return dcSend("Không có config `" .. n .. "`") end
+						dcSend("📂 Đang chuyển sang config **" .. n .. "**…")
+						saveConfig()
+						task.wait(1)
+						_G.AtlasByBlubRequestedConfig = n .. ".json"
+						loadstring(game:HttpGet(KITCET_URL))()
 					end
 
 					local function dcHandle(content)
@@ -79551,6 +79742,79 @@ Are you sure you want to enable it?]])
 					dcFolder.AddLabel("Token lưu trong file " .. DC_FILE .. ", không nằm trong config.")
 				end
 				end kitcetDiscordInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
+				do local function kitcetToolsInit()
+				-- ===== KIT_CET: Ghi lỗi + báo bản mới =====
+					local ERR_FILE = "kitcet_errors.txt"
+					local errors = {}
+					local seen = {}
+					local dirty = false
+					state.kitcetErrors = errors
+					local LogService = game:GetService("LogService")
+					connections:Cancel("kitcet_errlog")
+					connections:Add("kitcet_errlog", LogService.MessageOut:Connect(function(message, messageType)
+						if messageType ~= Enum.MessageType.MessageError then return end
+						message = tostring(message)
+						local key = string.sub(message, 1, 200)
+						if seen[key] then return end
+						seen[key] = true
+						table.insert(errors, os.date("%H:%M:%S") .. " " .. message)
+						if #errors > 200 then table.remove(errors, 1) end
+						dirty = true
+					end))
+					threads:Cancel("kitcet_errsave")
+					threads:Add("kitcet_errsave", function()
+						while task.wait(10) do
+							if dirty and writefile then
+								dirty = false
+								pcall(writefile, ERR_FILE, "KIT_CET - " .. localPlayer.Name .. "\n" .. table.concat(errors, "\n"))
+							end
+						end
+					end)
+
+					local folder = controls.debug.AddFolder("Lỗi & Cập nhật (KIT_CET)", true)
+					local errLabel = folder.AddLabel("Lỗi đã ghi: 0")
+					folder.AddButton("Copy lỗi", function()
+						if #errors == 0 then return ui.Notify("KIT_CET", "Chưa có lỗi nào") end
+						if setclipboard then
+							setclipboard(table.concat(errors, "\n"))
+							ui.Notify("KIT_CET", "Đã copy " .. #errors .. " lỗi, dán gửi cho người sửa")
+						else
+							ui.Notify("KIT_CET", "Mở file " .. ERR_FILE .. " trong thư mục workspace")
+						end
+					end, 90)
+					folder.AddButton("Xoá lỗi", function()
+						table.clear(errors); table.clear(seen); dirty = true
+					end, 80)
+
+					-- Báo khi repo GitHub có bản mới hơn bản đang chạy
+					local API = "https://api.github.com/repos/baokhangle007/KIT_CET/commits?path=atlas_kitcet.lua&per_page=1"
+					local updLabel = folder.AddLabel("Phiên bản: đang kiểm tra...")
+					local function latestSha()
+						local ok, body = pcall(game.HttpGet, game, API)
+						if not ok or type(body) ~= "string" then return nil end
+						return string.match(body, '"sha"%s*:%s*"(%x+)"')
+					end
+					threads:Cancel("kitcet_update")
+					threads:Add("kitcet_update", function()
+						local startSha = latestSha()
+						pcall(function() updLabel.Text = startSha and ("Phiên bản: " .. string.sub(startSha, 1, 7)) or "Phiên bản: không kiểm tra được" end)
+						local notified = false
+						while true do
+							for _ = 1, 60 do
+								task.wait(30)
+								pcall(function() errLabel.Text = "Lỗi đã ghi: " .. #errors end)
+							end
+							local sha = latestSha()
+							if startSha and sha and sha ~= startSha and not notified then
+								notified = true
+								pcall(function() updLabel.Text = "Có bản mới: " .. string.sub(sha, 1, 7) .. " (chạy lại script)" end)
+								pcall(ui.Notify, "KIT_CET", "Có bản mới trên GitHub, chạy lại script để cập nhật")
+								if state.kitcetDcSend then task.spawn(pcall, state.kitcetDcSend, "🆕 Có bản KIT_CET mới trên GitHub, chạy lại script để cập nhật") end
+							end
+						end
+					end)
+				end kitcetToolsInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
