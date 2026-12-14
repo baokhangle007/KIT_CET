@@ -6833,7 +6833,7 @@ end))
 	controls.qol.SetVisible(false)
 	controls.rbcboosts.SetVisible(false)
 	controls.dev.SetVisible(false)
-	controls.progression.SetVisible(false)
+	-- KIT_CET: hiện tab Progression (bản gốc ẩn đi)
 
 	-- ===== KIT_CET: tab Beesmas gom mọi thứ Beesmas =====
 	do local function kitcetBeesmasTabInit()
@@ -77580,7 +77580,7 @@ more accurate dodging]],
 					else
 						saveConfig()
 						_G.AtlasByBlubRequestedConfig=config2..".json"
-						loadstring(game:HttpGet("https://raw.githubusercontent.com/vn2509671vn/TRobloxAtlasMod/main/TRobloxAtlasMod"))()
+						loadstring(game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua"))()
 					end
 				end, 86)
 
