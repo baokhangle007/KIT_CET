@@ -76103,6 +76103,11 @@ do
     local builder = state.routeBuilder
     local folder = controls.progression.AddFolder("Route Builder")
     controls["Auto Progression"] = folder.AddSwitch("Auto Progression", function(enabled)
+        if state.kcProgMirror and not state.kcProgSyncing then
+            state.kcProgSyncing = true
+            pcall(state.kcProgMirror.Set, enabled)
+            state.kcProgSyncing = false
+        end
         if not enabled then
             remoteData.time = nil
             remoteData.pendingPurchase = nil
@@ -76366,6 +76371,16 @@ do
 end
 
 			local Progression = toys.AddFolder("Progression")
+			-- KIT_CET: công tắc Auto Progression ngay cạnh ô Import Route (đồng bộ với tab Tiến trình)
+			state.kcProgMirror = Progression.AddSwitch("Auto Progression", function(enabled)
+				if state.kcProgSyncing then return end
+				local main = controls["Auto Progression"]
+				if main then
+					state.kcProgSyncing = true
+					pcall(main.Set, enabled)
+					state.kcProgSyncing = false
+				end
+			end, "toys", "prog")
 			Progression.AddLabel("Default route is blue.")
 			controls["Next Item"] = Progression.AddLabel("Next item: ?")
 			controls["Hive Slot"] = Progression.AddLabel("Next hive slot: 0?")
