@@ -360,6 +360,7 @@ local cfg = {
 		star4 = false,
 	},
 	ant = { enabled = false, antpass = false },
+	vicscout = { role = "Off" },
 	beesmas = {
 		beesmasfeast = false,
 		candles = false,
@@ -66016,6 +66017,11 @@ do
 				return
 			end
 
+			-- KIT_CET: acc Scout chỉ đi dò Vicious, không farm / không đánh
+			if cfg.vicscout and cfg.vicscout.role == "Scout" then
+				return
+			end
+
 			if not popStarAura and cfg.autoquest.claim2 and not (state.roboRepair and state.roboRepair:IsActive()) then
 				for k in pairs(cfg.autoquest.claim2) do
 					if k ~= "Bee Bear" then
@@ -74437,8 +74443,8 @@ do
 			end
 
 			_G.loading = nil
-			if cfg.combat.vicioushop and not localPlayer:FindFirstChild("Honeycomb") then
-				logger.log("Vicious Hop: hoãn mở tổ, kiểm tra Vicious Bee trước")
+			if (cfg.combat.vicioushop or (cfg.vicscout and cfg.vicscout.role == "Scout")) and not localPlayer:FindFirstChild("Honeycomb") then
+				logger.log("Vicious Hop / Scout: hoãn mở tổ, kiểm tra Vicious Bee trước")
 				-- Chưa mở tổ thì state.bees còn nil: đọc số ong từ các cổng (không cần tổ) để khỏi lỗi so sánh nil
 				pcall(refreshProgressionGates)
 				if state.bees == nil then
@@ -79202,6 +79208,12 @@ Are you sure you want to enable it?]])
 							dcSend(text)
 						end
 					end
+					-- Gửi ngay (không chờ vòng nghe lệnh khởi động) - dùng cho Vic Scout
+					state.kitcetDcPost = function(text)
+						if cfg.discordctl.enabled then
+							dcSend(text)
+						end
+					end
 
 					-- So sánh ID Discord (số rất lớn dạng chuỗi)
 					local function snowLess(a, b)
@@ -79296,6 +79308,7 @@ Are you sure you want to enable it?]])
 						"`!route blue|alt|reset` – đổi route Tiến trình (hoặc dán JSON sau `!route`)",
 						"`!inv` – số bee, Royal Jelly, Ticket, Treat, Stinger…",
 						"`!stopall` – tắt Autofarm + Tiến trình",
+						"`!scout on|off` (alt) / `!main on|off` (acc chính) – Vic Scout: alt dò Vicious, main nhảy vào đánh",
 						"`!reload` – tải lại script mới nhất từ GitHub",
 						"`!configs` / `!config <tên>` – xem / chuyển config",
 						"`!switch <tên công tắc> on|off` – bật/tắt bất kỳ công tắc nào trong menu (tên tiếng Anh, vd `!switch Auto Kill Vicious Bee on`)",
@@ -79551,6 +79564,18 @@ Are you sure you want to enable it?]])
 						dcSend("\n" .. table.concat(lines, "\n"))
 					end
 
+					dcCommands.scout = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!acc <alt> !scout on|off`") end
+						if state.kitcetScoutSetRole then state.kitcetScoutSetRole(v and "Scout" or "Off") end
+						dcSend(v and "🔎 Đã bật Scout: nhảy server dò Vicious" or "⛔ Đã tắt Scout")
+					end
+					dcCommands.main = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!acc <main> !main on|off`") end
+						if state.kitcetScoutSetRole then state.kitcetScoutSetRole(v and "Main" or "Off") end
+						dcSend(v and "⚔️ Đã bật Main: chờ Scout báo Vicious" or "⛔ Đã tắt Main")
+					end
 					dcCommands.stopall = function()
 						pcall(dcSetSwitch, "Autofarm", false)
 						pcall(dcSetSwitch, "Auto Progression", false)
@@ -79661,6 +79686,10 @@ Are you sure you want to enable it?]])
 											dc.lastId = msg.id
 										end
 										local author = msg.author
+										-- Tin báo Vicious từ acc Scout (do bot gửi) -> acc Main xử lý
+										if author and (author.bot or tostring(author.id) == owner) and state.kitcetScoutMsg and string.find(tostring(msg.content or ""), "VICSCOUT|", 1, true) then
+											task.spawn(pcall, state.kitcetScoutMsg, tostring(msg.content))
+										end
 										-- Chỉ nghe lệnh của đúng chủ (ID Discord của bạn), bỏ qua bot
 										if author and not author.bot and tostring(author.id) == owner then
 											task.spawn(dcHandle, msg.content)
@@ -79815,6 +79844,168 @@ Are you sure you want to enable it?]])
 						end
 					end)
 				end kitcetToolsInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
+				do local function kitcetVicScoutInit()
+				-- ===== KIT_CET: Vic Scout - alt nhảy server dò Vicious, báo Discord, acc Main nhảy vào đánh =====
+					if type(cfg.vicscout) ~= "table" then cfg.vicscout = { role = "Off" } end
+					local SCRIPT_URL = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua"
+					local scout = { label = nil, dropdown = nil, reported = {}, joining = false }
+					local names = { Off = "Tắt", Scout = "Scout (alt đi dò)", Main = "Main (vào đánh)" }
+					local back = {}
+					for k, v in pairs(names) do back[v] = k end
+
+					local function status(text)
+						if scout.label then pcall(function() scout.label.Text = "Vic Scout: " .. text end) end
+					end
+
+					-- Sau khi nhảy server, tự chạy lại script (khỏi cần autoexec)
+					local function queueReload()
+						local q = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+						if q then pcall(q, 'loadstring(game:HttpGet("' .. SCRIPT_URL .. '"))()') end
+					end
+
+					local function findVicious()
+						local monsters = workspace:FindFirstChild("Monsters")
+						if not monsters then return nil end
+						for _, m in ipairs(monsters:GetChildren()) do
+							if string.find(m.Name, "Vicious", 1, true) then
+								local root = m:FindFirstChild("HumanoidRootPart")
+								if root then
+									local field = nil
+									pcall(function() local f = getFieldAt(root.Position); field = f and f.Name end)
+									return m, tonumber(string.match(m.Name, "%d+")), string.find(m.Name, "Gifted", 1, true) ~= nil, field
+								end
+							end
+						end
+						return nil
+					end
+
+					local function hop()
+						local vh = state.viciousHop
+						local candidates = {}
+						local servers = nil
+						pcall(function() servers = vh and vh:FetchServers() end)
+						local visited = {}
+						pcall(function() visited = vh:Visited() end)
+						for _, s in ipairs(servers or {}) do
+							-- chừa ít nhất 2 chỗ: 1 cho Scout, 1 cho Main
+							if s.id and s.id ~= game.JobId and not visited[s.id] and (s.playing or 0) <= (s.maxPlayers or 6) - 2 then
+								table.insert(candidates, s)
+							end
+						end
+						pcall(function() vh:MarkVisited(game.JobId) end)
+						queueReload()
+						local from = game.JobId
+						if #candidates > 0 then
+							local pick = candidates[math.random(1, #candidates)]
+							pcall(function() vh:MarkVisited(pick.id) end)
+							saveConfig(true)
+							status("chuyển server (" .. tostring(pick.playing or "?") .. " người)")
+							TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, localPlayer)
+						else
+							saveConfig(true)
+							status("chuyển server ngẫu nhiên")
+							TeleportService:Teleport(game.PlaceId, localPlayer)
+						end
+						local t = os.clock()
+						while os.clock() - t < 40 and game.JobId == from do task.wait(1) end
+					end
+
+					local function scoutLoop()
+						cfg.combat.killvicious = false -- Scout không đánh, để dành cho Main
+						if not cfg.discordctl or not cfg.discordctl.enabled then
+							pcall(ui.Notify, "Vic Scout", "Bật Discord Control (tab Webhook) để Scout báo được cho Main")
+						end
+						while cfg.vicscout.role == "Scout" and not state.stop do
+							local ok, err = pcall(function()
+								local char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
+								char:WaitForChild("HumanoidRootPart", 20)
+								status("đang dò server…")
+								local model, level, gifted, field
+								local deadline = os.clock() + 12
+								repeat
+									model, level, gifted, field = findVicious()
+									if model then break end
+									task.wait(1)
+								until os.clock() > deadline or cfg.vicscout.role ~= "Scout"
+								if cfg.vicscout.role ~= "Scout" then return end
+								if model then
+									if not scout.reported[game.JobId] then
+										scout.reported[game.JobId] = true
+										local msg = string.format("🐝 Thấy %sVicious Bee lvl %s ở %s | VICSCOUT|%s|%s|%d|%s",
+											gifted and "GIFTED " or "", tostring(level or "?"), tostring(field or "?"),
+											game.JobId, tostring(level or ""), gifted and 1 or 0, tostring(field or ""))
+										if state.kitcetDcPost then state.kitcetDcPost(msg) end
+										pcall(ui.Notify, "Vic Scout", "Thấy Vicious Bee, đã báo acc Main")
+									end
+									status("có Vicious, đứng chờ Main (không đánh)")
+									local waitUntil = os.clock() + 300
+									while model.Parent and os.clock() < waitUntil and cfg.vicscout.role == "Scout" do task.wait(2) end
+									if cfg.vicscout.role ~= "Scout" then return end
+									status(model.Parent and "chờ quá 5 phút, đi tiếp" or "Vicious đã bị hạ, đi tiếp")
+								else
+									status("không có Vicious, đi tiếp")
+								end
+								hop()
+							end)
+							if not ok then
+								logger.warn("Vic Scout:", err)
+								task.wait(3)
+							end
+						end
+					end
+
+					-- Acc Main: nhận tin báo từ Scout và nhảy vào đúng server
+					state.kitcetScoutMsg = function(content)
+						if cfg.vicscout.role ~= "Main" or scout.joining then return end
+						local jobId, level, _, field = string.match(content, "VICSCOUT|([%w%-]+)|(%d*)|(%d)|([^|`]*)")
+						if not jobId or jobId == game.JobId then return end
+						if findVicious() then return end -- server mình đang có Vicious thì đánh ở đây luôn
+						if state.viciousHop and state.viciousHop.fighting then return end
+						scout.joining = true
+						cfg.combat.killvicious = true
+						saveConfig()
+						status("đang nhảy vào server có Vicious…")
+						if state.kitcetDcPost then state.kitcetDcPost("🚀 Main đang vào server Vicious (lvl " .. tostring(level) .. ", " .. tostring(field) .. ")") end
+						queueReload()
+						task.wait(1)
+						TeleportService:TeleportToPlaceInstance(game.PlaceId, jobId, localPlayer)
+						task.delay(40, function()
+							scout.joining = false
+							status("vào server thất bại (đầy?), chờ báo tiếp")
+						end)
+					end
+
+					state.kitcetScoutSetRole = function(role)
+						cfg.vicscout.role = role
+						saveConfig()
+						pcall(function() scout.dropdown.SetValue(names[role]) end)
+						threads:Cancel("kitcet_vicscout")
+						if role == "Scout" then
+							threads:Add("kitcet_vicscout", scoutLoop)
+						elseif role == "Main" then
+							status("Main – chờ Scout báo Vicious")
+						else
+							status("tắt")
+						end
+					end
+
+					local folder = controls.combat.AddFolder("Vic Scout (KIT_CET)", true)
+					scout.dropdown = folder.AddDropdown("Vai trò", { names.Off, names.Scout, names.Main }, nil, function(value)
+						local role = back[value] or "Off"
+						if role ~= cfg.vicscout.role then state.kitcetScoutSetRole(role) end
+					end)
+					pcall(function() scout.dropdown.SetValue(names[cfg.vicscout.role] or names.Off) end)
+					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main. Tất cả bật Discord Control cùng 1 kênh.")
+					pcall(function() help.TextWrapped = true; help.Size = UDim2.new(1, 0, 0, 30) end)
+					scout.label = folder.AddLabel("Vic Scout: tắt")
+
+					if cfg.vicscout.role == "Scout" then
+						task.delay(3, function() state.kitcetScoutSetRole("Scout") end)
+					elseif cfg.vicscout.role == "Main" then
+						status("Main – chờ Scout báo Vicious")
+					end
+				end kitcetVicScoutInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
