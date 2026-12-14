@@ -333,6 +333,9 @@ local cfg = {
 		superfps = 30,
 		superview = 350,
 		superflowers = true,
+		supermute = true,
+		superbgfps = 10,
+		superautoram = 0,
 	},
 	amulet = {
 		ant = false,
@@ -66033,7 +66036,7 @@ do
 			end
 
 			-- KIT_CET: acc Scout chỉ đi dò Vicious, không farm / không đánh
-			if cfg.vicscout and cfg.vicscout.role == "Scout" then
+			if (cfg.vicscout and cfg.vicscout.role == "Scout") or (cfg.sproutscout and cfg.sproutscout.role == "Scout") then
 				return
 			end
 
@@ -74461,7 +74464,7 @@ do
 			end
 
 			_G.loading = nil
-			if (cfg.combat.vicioushop or (cfg.vicscout and cfg.vicscout.role == "Scout")) and not localPlayer:FindFirstChild("Honeycomb") then
+			if (cfg.combat.vicioushop or (cfg.vicscout and cfg.vicscout.role == "Scout") or (cfg.sproutscout and cfg.sproutscout.role == "Scout")) and not localPlayer:FindFirstChild("Honeycomb") then
 				logger.log("Vicious Hop / Scout: hoãn mở tổ, kiểm tra Vicious Bee trước")
 				-- Chưa mở tổ thì state.bees còn nil: đọc số ong từ các cổng (không cần tổ) để khỏi lỗi so sánh nil
 				pcall(refreshProgressionGates)
@@ -78995,7 +78998,19 @@ Are you sure you want to enable it?]])
 
 				do local function kitcetSuperLagInit()
 				-- ===== KIT_CET: Super Anti Lag (giảm lag + giảm RAM tối đa) =====
-				local superLag = { on = false, focused = true, keep = {}, oldfps = nil, gen = 0 }
+				local superLag = { on = false, focused = true, keep = {}, oldfps = nil, gen = 0, vol = setmetatable({}, { __mode = "k" }) }
+				-- Tắt tiếng 1 âm thanh (nhớ âm lượng cũ để bật lại khi tắt Super)
+				local function superLagMute(sound)
+					if cfg.antilag.supermute == false or superLag.vol[sound] ~= nil then return end
+					superLag.vol[sound] = sound.Volume
+					sound.Volume = 0
+					sound:GetPropertyChangedSignal("Volume"):Connect(function()
+						if superLag.on and cfg.antilag.supermute ~= false and superLag.vol[sound] ~= nil and sound.Volume ~= 0 then
+							superLag.vol[sound] = sound.Volume
+							sound.Volume = 0
+						end
+					end)
+				end
 				-- Bật lại các chế độ Anti Lag có sẵn: { tên switch, key cfg, cần hook }
 				local superLagSwitches = {
 					{ "Hide Tokens", "tokens", true },
@@ -79055,6 +79070,8 @@ Are you sure you want to enable it?]])
 						end
 					elseif cls == "SpecialMesh" then
 						if not superLagSkip(inst) then inst.TextureId = "" end
+					elseif cls == "Sound" then
+						superLagMute(inst)
 					elseif cls == "Explosion" then
 						inst.Visible = false
 					elseif cls == "BillboardGui" or cls == "SurfaceGui" then
@@ -79209,7 +79226,7 @@ Are you sure you want to enable it?]])
 						pcall(function() RunService:Set3dRenderingEnabled(not cfg.antilag.norender) end)
 					else
 						-- Cửa sổ Roblox không được chọn: tắt render + hạ FPS để gần như không tốn tài nguyên
-						if setfpscap then pcall(setfpscap, math.min(15, fps)) end
+						if setfpscap then pcall(setfpscap, math.min(math.clamp(tonumber(cfg.antilag.superbgfps) or 10, 3, 60), fps)) end
 						pcall(function() RunService:Set3dRenderingEnabled(false) end)
 					end
 				end
@@ -79248,6 +79265,18 @@ Are you sure you want to enable it?]])
 
 					-- 2. Đồ hoạ thấp nhất
 					pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+					pcall(function() settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level04 end)
+					-- Âm thanh ngoài workspace (nhạc nền, UI) cũng tắt tiếng
+					for _, root in ipairs({ game:GetService("SoundService"), localPlayer:FindFirstChild("PlayerGui") }) do
+						if root then
+							for _, s in ipairs(root:GetDescendants()) do
+								if s:IsA("Sound") then pcall(superLagMute, s) end
+							end
+							connections:Add("superlag_snd_" .. root.ClassName, root.DescendantAdded:Connect(function(s)
+								if superLag.on and s:IsA("Sound") then task.defer(pcall, superLagMute, s) end
+							end))
+						end
+					end
 					pcall(function() workspace.Terrain.Decoration = false end)
 					pcall(function()
 						local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
@@ -79279,7 +79308,7 @@ Are you sure you want to enable it?]])
 					-- 4. Đồ mới sinh ra cũng bị xử lý luôn
 					connections:Add("superlag_ws", workspace.DescendantAdded:Connect(function(inst)
 						local cls = inst.ClassName
-						if superLagKill[cls] or cls == "SpecialMesh" or cls == "Explosion" or cls == "BillboardGui" or cls == "SurfaceGui" or inst:IsA("BasePart") then
+						if superLagKill[cls] or cls == "SpecialMesh" or cls == "Explosion" or cls == "Sound" or cls == "BillboardGui" or cls == "SurfaceGui" or inst:IsA("BasePart") then
 							task.defer(function()
 								if superLag.on and inst.Parent then
 									if #superLag.keep == 0 or not superLag.keep[1].Parent then superLagBuildKeep() end
@@ -79313,10 +79342,15 @@ Are you sure you want to enable it?]])
 					if not superLag.on then return end
 					superLag.on = false
 					superLag.gen += 1
-					for _, id in ipairs({ "superlag_light", "superlag_ws", "superlag_focus1", "superlag_focus2" }) do
+					for _, id in ipairs({ "superlag_light", "superlag_ws", "superlag_focus1", "superlag_focus2", "superlag_snd_SoundService", "superlag_snd_PlayerGui" }) do
 						connections:Cancel(id)
 					end
 					superCullReset()
+					-- bật lại âm thanh
+					for sound, volume in pairs(superLag.vol) do
+						superLag.vol[sound] = nil
+						pcall(function() sound.Volume = volume end)
+					end
 					if setfpscap then pcall(setfpscap, superLag.oldfps or 60) end
 					pcall(function() RunService:Set3dRenderingEnabled(not cfg.antilag.norender) end)
 					ui.Notify("Super Anti Lag", "Đã tắt. Những thứ đã xoá sẽ quay lại khi rejoin.")
@@ -79343,6 +79377,55 @@ Are you sure you want to enable it?]])
 						superLagFlowers()
 					end
 				end, "antilag", "superflowers", { Tooltip = "Xoá hoa để giảm RAM rất nhiều.\nTự bỏ qua nếu bạn bật farm lá, Flower Health Routing hoặc quest kiến.\nTắt cái này nếu muốn nhìn thấy hoa (cần rejoin để hoa hiện lại)." })
+
+				-- ===== KIT_CET: thêm cho Super Anti Lag =====
+				antiLagFolder.AddSwitch("Super tắt âm thanh", function(enabled)
+					if not superLag.on then return end
+					if enabled then
+						for _, root in ipairs({ workspace, game:GetService("SoundService"), localPlayer:FindFirstChild("PlayerGui") }) do
+							if root then for _, s in ipairs(root:GetDescendants()) do if s:IsA("Sound") then pcall(superLagMute, s) end end end
+						end
+					else
+						for sound, volume in pairs(superLag.vol) do
+							superLag.vol[sound] = nil
+							pcall(function() sound.Volume = volume end)
+						end
+					end
+				end, "antilag", "supermute", { Tooltip = "Tắt tiếng mọi âm thanh trong game khi bật Super (đỡ tốn CPU).\nTắt Super là âm thanh trở lại." })
+				antiLagFolder.AddSlider("FPS khi rời cửa sổ Roblox", function() superLagApplyFocus() end, 3, 30, "antilag", "superbgfps", { Left = true })
+				antiLagFolder.AddSlider("Tự bật Super khi RAM quá (MB, 0 = tắt)", nil, 0, 6000, "antilag", "superautoram", { Left = true })
+
+				-- Đo FPS / RAM / ping để thấy hiệu quả
+				local perfLabel = antiLagFolder.AddLabel("FPS: – | RAM: – | Ping: –")
+				local frames, perf = 0, { fps = 0, ram = 0, ping = 0 }
+				connections:Add("superlag_fpscount", RunService.Heartbeat:Connect(function() frames += 1 end))
+				state.kcPerfText = function()
+					return string.format("FPS %d | RAM %d MB | Ping %d ms", perf.fps, perf.ram, perf.ping)
+				end
+				task.spawn(function()
+					local Stats = game:GetService("Stats")
+					local highSince = nil
+					while not state.stop do
+						frames = 0
+						task.wait(2)
+						perf.fps = math.floor(frames / 2 + 0.5)
+						pcall(function() perf.ram = math.floor(Stats:GetTotalMemoryUsageMb()) end)
+						pcall(function() perf.ping = math.floor(localPlayer:GetNetworkPing() * 1000) end)
+						pcall(function() perfLabel.Text = state.kcPerfText() .. (superLag.on and " | Super: BẬT" or "") end)
+						-- RAM cao liên tục 30 giây thì tự bật Super
+						local limit = tonumber(cfg.antilag.superautoram) or 0
+						if limit > 0 and not superLag.on and perf.ram > limit then
+							highSince = highSince or os.clock()
+							if os.clock() - highSince > 30 and controls["Super Anti Lag"] then
+								highSince = nil
+								pcall(controls["Super Anti Lag"].Set, true)
+								if state.kitcetDcPost then pcall(state.kitcetDcPost, "🧹 RAM " .. perf.ram .. " MB vượt " .. limit .. " MB, đã tự bật Super Anti Lag") end
+							end
+						else
+							highSince = nil
+						end
+					end
+				end)
 				end kitcetSuperLagInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetCameraInit()
@@ -79695,6 +79778,7 @@ Are you sure you want to enable it?]])
 						table.insert(lines, string.format("⏱️ Đã chạy: %dh %02dm", math.floor(up / 3600), math.floor(up % 3600 / 60)))
 						table.insert(lines, "🚜 Autofarm: " .. (cfg.autofarm.enabled and "BẬT" or "TẮT") .. " | Field: " .. tostring(cfg.autofarm.field1))
 						table.insert(lines, "🧹 Anti Lag: " .. (cfg.antilag.main and "BẬT" or "TẮT") .. " | Super: " .. (cfg.antilag.super and "BẬT" or "TẮT"))
+						if state.kcPerfText then table.insert(lines, "⚙️ " .. state.kcPerfText()) end
 						table.insert(lines, "📈 Tiến trình: " .. (cfg.toys.prog and "BẬT" or "TẮT") .. " | Bee: " .. tostring(state.bees or "?") .. " | Món tiếp: " .. tostring(state.legacyNextItem or "?"))
 						if state.kitcetErrors and #state.kitcetErrors > 0 then
 							table.insert(lines, "⚠️ Lỗi đã ghi: " .. #state.kitcetErrors .. " (gõ `!errors` để xem)")
@@ -79714,6 +79798,7 @@ Are you sure you want to enable it?]])
 						"`!quests on|off` – bật/tắt nhiệm vụ Beesmas (Honey Bee, Bee Bear…)",
 						"`!prog on|off` – bật/tắt Tự động Tiến trình",
 						"`!rbc [on|off]` – xem round/thống kê RBC hoặc bật/tắt Auto RBC",
+						"`!sprout scout|main|off` – Sprout Scout: alt dò Sprout, main vào farm",
 						"`!errors` – xem 10 lỗi gần nhất của script",
 						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
 						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
@@ -80031,6 +80116,14 @@ Are you sure you want to enable it?]])
 						dcSend("Không tìm thấy ô nhập đó, gõ `!list <từ khoá>` để tìm")
 					end
 
+					dcCommands.sprout = function(args)
+						local which = string.lower(args[1] or "")
+						local role = (which == "scout" and "Scout") or (which == "main" and "Main") or ((which == "off" or which == "tat" or which == "tắt") and "Off") or nil
+						if not role or not state.kitcetSproutSetRole then return dcSend("Dùng: `!sprout scout` | `!sprout main` | `!sprout off`") end
+						state.kitcetSproutSetRole(role)
+						dcSend("🌱 Sprout Scout: **" .. role .. "**")
+					end
+
 					dcCommands.rbc = function(args)
 						local v = dcOnOff(args[1])
 						if v ~= nil then return dcSend(dcSetSwitch("Auto RBC", v)) end
@@ -80206,6 +80299,10 @@ Are you sure you want to enable it?]])
 										-- Tin báo Vicious từ acc Scout (do bot gửi) -> acc Main xử lý
 										if author and (author.bot or tostring(author.id) == owner) and state.kitcetScoutMsg and string.find(tostring(msg.content or ""), "VICSCOUT|", 1, true) then
 											task.spawn(pcall, state.kitcetScoutMsg, tostring(msg.content))
+										end
+										-- Tin báo Sprout từ acc Sprout Scout
+										if author and (author.bot or tostring(author.id) == owner) and state.kitcetSproutMsg and string.find(tostring(msg.content or ""), "SPROUTSCOUT|", 1, true) then
+											task.spawn(pcall, state.kitcetSproutMsg, tostring(msg.content))
 										end
 										-- Chỉ nghe lệnh của đúng chủ (ID Discord của bạn), bỏ qua bot
 										if author and not author.bot and tostring(author.id) == owner then
@@ -80591,6 +80688,237 @@ Are you sure you want to enable it?]])
 						task.delay(3, function() state.kitcetScoutSetRole("Main") end)
 					end
 				end kitcetVicScoutInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
+				do local function kitcetSproutScoutInit()
+				-- ===== KIT_CET: Sprout Scout - alt nhảy server dò Sprout, acc Main nhảy vào farm =====
+					if type(cfg.sproutscout) ~= "table" then cfg.sproutscout = {} end
+					local ss = cfg.sproutscout
+					if ss.role == nil then ss.role = "Off" end
+					if type(ss.types) ~= "table" then ss.types = { Rare = true, Moon = true, Gummy = true, ["Epic+"] = true } end
+					local SCRIPT_URL = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua"
+					local DIR = "kitcet_sprout"
+					local SCAN_TIME = 12
+					local WAIT_MAX = 600
+					local sc = { label = nil, dropdown = nil, joining = false, tried = {} }
+					local names = { Off = "Tắt", Scout = "Scout (alt đi dò)", Main = "Main (vào farm)" }
+					local back = {}
+					for k, v in pairs(names) do back[v] = k end
+
+					local function status(text)
+						if sc.label then pcall(function() sc.label.Text = "Sprout Scout: " .. text end) end
+					end
+					local function post(msg)
+						if state.kitcetDcPost then pcall(state.kitcetDcPost, msg) end
+					end
+					local function queueReload()
+						local q = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+						if q then pcall(q, 'loadstring(game:HttpGet("' .. SCRIPT_URL .. '"))()') end
+					end
+
+					local function sproutType(part)
+						local name = part.BrickColor.Name
+						return name == "Sage green" and "Basic" or name == "Light grey metallic" and "Rare" or name == "Medium blue" and "Moon" or name == "Alder" and "Gummy" or "Epic+"
+					end
+					local RANK = { Basic = 1, Rare = 2, Moon = 3, Gummy = 4, ["Epic+"] = 5 }
+
+					-- Sprout tốt nhất trong server (chỉ loại được chọn báo)
+					local function findSprout(onlyWanted)
+						local folder = workspace:FindFirstChild("Sprouts")
+						if not folder then return nil end
+						local best, bestType, bestField = nil, nil, nil
+						for _, s in ipairs(folder:GetChildren()) do
+							if s.Name == "Sprout" and s:IsA("BasePart") then
+								local t = sproutType(s)
+								if not onlyWanted or ss.types[t] then
+									if not best or (RANK[t] or 0) > (RANK[bestType] or 0) then
+										local field = nil
+										pcall(function() local f = getFieldAt(s.Position); field = f and f.Name end)
+										best, bestType, bestField = s, t, field
+									end
+								end
+							end
+						end
+						return best, bestType, bestField
+					end
+
+					-- ---------- file chung (cùng máy) ----------
+					local function writeReport(data)
+						if not writefile then return end
+						pcall(function()
+							if makefolder and isfolder and not isfolder(DIR) then makefolder(DIR) end
+							local s = HttpService:JSONEncode(data)
+							writefile(DIR .. "/" .. localPlayer.UserId .. ".json", s)
+							writefile(DIR .. "/last.json", s)
+						end)
+					end
+					local function readReports()
+						local out = {}
+						if not (readfile and isfile) then return out end
+						local paths = {}
+						pcall(function()
+							if listfiles and isfolder and isfolder(DIR) then
+								for _, p in ipairs(listfiles(DIR)) do
+									local name = string.match(tostring(p), "([^/\\]+)$") or ""
+									if string.match(name, "^%d+%.json$") or name == "last.json" then table.insert(paths, DIR .. "/" .. name) end
+								end
+							end
+						end)
+						if #paths == 0 then paths = { DIR .. "/last.json" } end
+						for _, p in ipairs(paths) do
+							pcall(function()
+								if isfile(p) then
+									local d = HttpService:JSONDecode(readfile(p))
+									if type(d) == "table" and d.job then table.insert(out, d) end
+								end
+							end)
+						end
+						return out
+					end
+
+					-- ---------- Scout ----------
+					local function hop()
+						local sh = state.sproutHop
+						local candidates = {}
+						local servers = nil
+						pcall(function() servers = sh and sh:FetchServers() end)
+						local visited = {}
+						pcall(function() visited = sh:Visited() end)
+						for _, s in ipairs(servers or {}) do
+							if s.id and s.id ~= game.JobId and not visited[s.id] and (s.playing or 0) <= (s.maxPlayers or 6) - 2 then
+								table.insert(candidates, s)
+							end
+						end
+						pcall(function() sh:MarkVisited(game.JobId) end)
+						queueReload()
+						local from = game.JobId
+						if #candidates > 0 then
+							local pick = candidates[math.random(1, #candidates)]
+							pcall(function() sh:MarkVisited(pick.id) end)
+							saveConfig(true)
+							status("chuyển server (" .. tostring(pick.playing or "?") .. " người)")
+							TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, localPlayer)
+						else
+							saveConfig(true)
+							status("chuyển server ngẫu nhiên")
+							TeleportService:Teleport(game.PlaceId, localPlayer)
+						end
+						local t = os.clock()
+						while os.clock() - t < 40 and game.JobId == from do task.wait(1) end
+					end
+
+					local function scoutLoop()
+						cfg.sprouts.hop = false -- Scout tự nhảy, tắt Sprout Hop thường
+						while ss.role == "Scout" and not state.stop do
+							local ok, err = pcall(function()
+								local char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
+								char:WaitForChild("HumanoidRootPart", 20)
+								status("đang dò server…")
+								local sprout, kind, field
+								local deadline = os.clock() + SCAN_TIME
+								repeat
+									sprout, kind, field = findSprout(true)
+									if sprout then break end
+									task.wait(1)
+								until os.clock() > deadline or ss.role ~= "Scout"
+								if ss.role ~= "Scout" then return end
+								if sprout then
+									post(string.format("🌱 Thấy Sprout **%s** ở %s | SPROUTSCOUT|%s|%s|%s", kind, tostring(field or "?"), game.JobId, kind, tostring(field or "")))
+									pcall(ui.Notify, "Sprout Scout", "Thấy Sprout " .. kind .. ", đã báo acc Main")
+									status("có Sprout " .. kind .. ", đứng chờ Main (không farm)")
+									local waitUntil = os.clock() + WAIT_MAX
+									while sprout.Parent and os.clock() < waitUntil and ss.role == "Scout" do
+										writeReport({ job = game.JobId, kind = kind, field = field, alive = true, t = os.time(), by = localPlayer.Name })
+										task.wait(5)
+									end
+									writeReport({ job = game.JobId, kind = kind, field = field, alive = false, t = os.time(), by = localPlayer.Name })
+									if ss.role ~= "Scout" then return end
+									status(sprout.Parent and "chờ quá 10 phút, đi tiếp" or "Sprout đã hết, đi tiếp")
+								else
+									status("không có Sprout cần tìm, đi tiếp")
+								end
+								hop()
+							end)
+							if not ok then
+								logger.warn("Sprout Scout:", err)
+								task.wait(3)
+							end
+						end
+					end
+
+					-- ---------- Main ----------
+					local function joinSprout(jobId, kind, field)
+						if ss.role ~= "Main" or sc.joining then return end
+						if not jobId or jobId == game.JobId then return end
+						if (sc.tried[jobId] or 0) >= 2 then return end
+						if findSprout(false) then return end -- server mình đang có Sprout thì farm ở đây
+						if state.viciousHop and state.viciousHop.fighting then return end
+						sc.tried[jobId] = (sc.tried[jobId] or 0) + 1
+						sc.joining = true
+						-- bật farm Sprout và cho phép loại Sprout này
+						cfg.sprouts.enabled = true
+						if type(cfg.sprouts.rarity3) == "table" and kind then cfg.sprouts.rarity3[kind] = true end
+						saveConfig()
+						status("đang nhảy vào server có Sprout " .. tostring(kind) .. "…")
+						post("🚀 Main đang vào server Sprout " .. tostring(kind) .. " (" .. tostring(field) .. ")")
+						queueReload()
+						task.wait(1)
+						TeleportService:TeleportToPlaceInstance(game.PlaceId, jobId, localPlayer)
+						task.delay(40, function()
+							sc.joining = false
+							status("vào server thất bại (đầy?), chờ báo tiếp")
+						end)
+					end
+
+					state.kitcetSproutMsg = function(content)
+						local jobId, kind, field = string.match(content, "SPROUTSCOUT|([%w%-]+)|([^|`]*)|([^|`]*)")
+						if jobId then joinSprout(jobId, kind, field) end
+					end
+
+					local function mainFileLoop()
+						while ss.role == "Main" and not state.stop do
+							if not sc.joining then
+								local best = nil
+								for _, d in ipairs(readReports()) do
+									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 then
+										if not best or (RANK[d.kind] or 0) > (RANK[best.kind] or 0) then best = d end
+									end
+								end
+								if best then joinSprout(best.job, best.kind, best.field) end
+							end
+							task.wait(2)
+						end
+					end
+
+					state.kitcetSproutSetRole = function(role)
+						ss.role = role
+						saveConfig()
+						pcall(function() sc.dropdown.SetValue(names[role]) end)
+						threads:Cancel("kitcet_sproutscout")
+						if role == "Scout" then
+							threads:Add("kitcet_sproutscout", scoutLoop)
+						elseif role == "Main" then
+							status("Main – chờ Scout báo Sprout")
+							threads:Add("kitcet_sproutscout", mainFileLoop)
+						else
+							status("tắt")
+						end
+					end
+
+					local folder = controls.farming.AddFolder("Sprout Scout (KIT_CET)", true)
+					sc.dropdown = folder.AddDropdown("Vai trò Sprout", { names.Off, names.Scout, names.Main }, nil, function(value)
+						local role = back[value] or "Off"
+						if role ~= ss.role then state.kitcetSproutSetRole(role) end
+					end)
+					pcall(function() sc.dropdown.SetValue(names[ss.role] or names.Off) end)
+					folder.AddDropdown("Loại Sprout cần báo", { "Basic", "Rare", "Moon", "Gummy", "Epic+" }, nil, function() saveConfig() end, "sproutscout", "types", { Multiple = true })
+					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main. Cùng máy: tự báo qua file, khác máy: bật Discord Control.")
+					pcall(function() help.TextWrapped = true; help.Size = UDim2.new(1, 0, 0, 44) end)
+					sc.label = folder.AddLabel("Sprout Scout: tắt")
+
+					if ss.role ~= "Off" then
+						task.delay(3, function() state.kitcetSproutSetRole(ss.role) end)
+					end
+				end kitcetSproutScoutInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
