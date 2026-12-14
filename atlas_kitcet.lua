@@ -4407,6 +4407,18 @@ end))
 				end)
 			end
 
+			-- KIT_CET: ghi tên nút bấm cho điều khiển từ xa (!press)
+			do
+				local kcAddButton = folderApi.AddButton
+				folderApi.AddButton = function(text, callback, width)
+					local result = kcAddButton(text, callback, width)
+					if _G.KitcetCtl and type(text) == "string" and type(callback) == "function" and not _G.KitcetCtl[string.lower(text)] then
+						_G.KitcetCtl[string.lower(text)] = { kind = "button", title = text, cb = callback }
+					end
+					return result
+				end
+			end
+
 			folderApi.AddSwitch = function(text, callback, configSource, configKey, options)
 				local switchApi = {}
 				local rawTitle = text
@@ -4589,6 +4601,9 @@ end))
 				end
 
 				table.insert(fieldClones, { placeholderText, clone, clone4 })
+				if _G.KitcetCtl and type(placeholderText) == "string" and type(callback) == "function" and not _G.KitcetCtl[string.lower(placeholderText)] then
+					_G.KitcetCtl[string.lower(placeholderText)] = { kind = "textbox", api = textBoxApi, title = placeholderText, cb = callback, box = textBox, number = options and options.Number }
+				end
 				return textBoxApi
 			end
 
@@ -5080,7 +5095,7 @@ end))
 				dropdowns[dropdownApi] = true
 				table.insert(fieldClones, { dropdownTitle, clone, clone4 })
 				if _G.KitcetCtl and type(rawTitle) == "string" and not _G.KitcetCtl[string.lower(rawTitle)] then
-					_G.KitcetCtl[string.lower(rawTitle)] = { kind = "dropdown", api = dropdownApi, title = rawTitle, cfg = configTable, key = configKey, cb = callback, multiple = multiple, items = items, keyed = itemsAreKeyed }
+					_G.KitcetCtl[string.lower(rawTitle)] = { kind = "dropdown", api = dropdownApi, title = rawTitle, cfg = configTable, key = configKey, cb = callback, multiple = multiple, items = items, keyed = itemsAreKeyed, blacklist = blacklist }
 				end
 				return dropdownApi
 			end
@@ -73379,6 +73394,9 @@ end
 
             if toys.prog and not (state.roboRepair and state.roboRepair:IsActive()) and not (state.sproutHop and state.sproutHop:IsActive()) and not (state.viciousHop and state.viciousHop:IsActive()) then remoteData:Handle() end
 
+            -- KIT_CET: Hàng chờ Blender
+            if state.kcBlender and cfg.blenderq and cfg.blenderq.enabled and not (state.roboRepair and state.roboRepair:IsActive()) and not (state.viciousHop and state.viciousHop:IsActive()) then state.kcBlender:Handle() end
+
 			local interrupt = toys.interrupt or state.conversions >= toys.conversions
 			local intwhitelist = toys.intwhitelist
 
@@ -76451,6 +76469,258 @@ end
 				saveConfig()
 			end, 90)
 
+			do local function kitcetBlenderQueueInit()
+			-- ===== KIT_CET: Hàng chờ Blender – xếp nhiều món, mỗi món một số lượng, tự xay lần lượt =====
+				if type(cfg.blenderq) ~= "table" then cfg.blenderq = {} end
+				local q = cfg.blenderq
+				for key, value in pairs({ enabled = false, loop = false, tickets = false, list = {}, pick = "Red Extract" }) do
+					if q[key] == nil then q[key] = value end
+				end
+				local MAX_PER_ORDER = 64
+				local bq = { last = 0, watch = nil, status = "", sig = "" }
+				state.kcBlender = bq
+
+				local function pretty(key) return (string.gsub(key, "(%l)(%u)", "%1 %2")) end
+				local displayToKey, displayList = {}, {}
+				for key in pairs(locations.blender) do
+					local name = pretty(key)
+					displayToKey[name] = key
+					table.insert(displayList, name)
+				end
+				table.sort(displayList)
+
+				local function isDone(e) return (e.done or 0) >= (e.count or 1) end
+
+				-- Số lần xay tối đa đủ nguyên liệu (tìm nhị phân), kèm nguyên liệu thiếu nếu không đủ cho 1 lần
+				local function affordable(recipeKey, maxN, cache)
+					local info = secureCall(gameApi.Blender, recipeKey)
+					if type(info) ~= "table" or type(info.Ingredients) ~= "table" then return 0, nil end
+					local function has(n)
+						for _, ing in ipairs(info.Ingredients) do
+							if not secureCall(gameApi.ItemPackages.PlayerHas, { Category = ing.Category, Type = ing.Type, Amount = ing.Amount * n }, cache) then
+								return false, ing
+							end
+						end
+						return true
+					end
+					local lo, hi = 0, maxN
+					while lo < hi do
+						local mid = math.ceil((lo + hi) / 2)
+						if has(mid) then lo = mid else hi = mid - 1 end
+					end
+					local missing = nil
+					if lo == 0 then local _, m = has(1); missing = m end
+					return lo, missing
+				end
+
+				local function credit(recipe, count)
+					for _, e in ipairs(q.list) do
+						if e.item == recipe and not e.skip and not isDone(e) then
+							e.done = math.min(e.count, (e.done or 0) + (count or 0))
+							saveConfig()
+							return
+						end
+					end
+				end
+
+				function bq:Next()
+					for i, e in ipairs(q.list) do
+						if not e.skip and not isDone(e) then return e, i end
+					end
+					return nil
+				end
+
+				function bq:Handle()
+					if not q.enabled or state.stop or #q.list == 0 then return end
+					if os.clock() - self.last < 3 then return end
+					self.last = os.clock()
+					local cache = gameApi:Cache()
+					if type(cache) ~= "table" then return end
+					local bs = cache.BlenderState
+
+					-- Blender vừa được nhận hàng: cộng tiến độ cho món tương ứng
+					if bs then
+						self.watch = { recipe = bs.Recipe, count = bs.Count }
+					elseif self.watch then
+						credit(self.watch.recipe, self.watch.count)
+						self.watch = nil
+					end
+
+					local timer = getTimer("Blender")
+					if timer and timer > os.time() then return end
+					if bs then
+						self.status = "Đang xay " .. pretty(tostring(bs.Recipe)) .. " x" .. tostring(bs.Count)
+						useBlender(nil, nil, nil, nil, true) -- xong thì tự tới nhận
+						return
+					end
+
+					if not self:Next() then
+						if q.loop then
+							for _, e in ipairs(q.list) do e.done = 0 end
+							saveConfig()
+							self.status = "Xong hết, lặp lại hàng chờ"
+						else
+							self.status = "Đã xong hết hàng chờ"
+						end
+						return
+					end
+
+					local missingNames = {}
+					for _, e in ipairs(q.list) do
+						if not e.skip and not isDone(e) then
+							local remaining = math.min(e.count - (e.done or 0), MAX_PER_ORDER)
+							local n, missing = affordable(e.item, remaining, cache)
+							if n > 0 then
+								self.status = "Đặt xay " .. pretty(e.item) .. " x" .. n
+								useBlender(e.item, n, q.tickets, "Blender Queue:")
+								return
+							elseif missing and locations.blender[missing.Type] then
+								-- thiếu nguyên liệu nhưng xay được (vd Oil cần Extract): để useBlender xay nguyên liệu trước
+								self.status = "Xay nguyên liệu " .. pretty(missing.Type) .. " cho " .. pretty(e.item)
+								useBlender(e.item, remaining, q.tickets, "Blender Queue:")
+								return
+							else
+								table.insert(missingNames, pretty(e.item) .. (missing and (" (thiếu " .. tostring(missing.Type) .. ")") or ""))
+							end
+						end
+					end
+					self.status = "Thiếu nguyên liệu: " .. table.concat(missingNames, ", ")
+					setTimer("Blender", os.time() + 30)
+				end
+
+				-- ---------- Giao diện ----------
+				local folder = toys.AddFolder("Hàng chờ Blender (KIT_CET)")
+				folder.AddSwitch("Auto Blender Queue", nil, "blenderq", "enabled", { Tooltip = "Tự xay lần lượt các món trong hàng chờ khi đang farm.\nThiếu nguyên liệu xay được (Extract, Oil…) thì tự xay nguyên liệu trước." })
+				folder.AddSwitch("Loop Queue", nil, "blenderq", "loop", { Tooltip = "Xong hết thì làm lại từ đầu." })
+				folder.AddSwitch("Dùng Ticket tăng tốc", nil, "blenderq", "tickets")
+
+				local pendingCount = 1
+				folder.AddDropdown("Món", displayList, nil, nil, "blenderq", "pick")
+				folder.AddTextBox("Số lượng (mặc định 1)", function(n)
+					pendingCount = math.max(1, math.floor(tonumber(n) or 1))
+				end, nil, true, { Number = true })
+
+				local rebuild
+				folder.AddButton("+ Thêm vào hàng chờ", function()
+					local key = displayToKey[q.pick] or displayToKey[pretty(tostring(q.pick or ""))]
+					if not key then return ui.Notify("Hàng chờ Blender", "Chọn món trước") end
+					table.insert(q.list, { item = key, count = pendingCount, done = 0, skip = false })
+					saveConfig()
+					rebuild()
+					ui.Notify("Hàng chờ Blender", "Đã thêm " .. pretty(key) .. " x" .. pendingCount)
+				end)
+
+				local nextLabel = folder.AddLabel("Tiếp theo: –")
+				local statusLabel = folder.AddLabel("")
+				pcall(function() statusLabel.TextWrapped = true; statusLabel.Size = UDim2.new(1, 0, 0, 30) end)
+
+				-- Danh sách hàng chờ (khung tự vẽ trong 1 label)
+				local holder = folder.AddLabel("")
+				holder.Text = ""
+				local GOLD = Color3.fromRGB(255, 176, 46)
+				local ROW = Color3.fromRGB(28, 24, 20)
+
+				local function mk(class, props, parent)
+					local o = Instance.new(class)
+					for k, v in pairs(props) do o[k] = v end
+					o.Parent = parent
+					return o
+				end
+				local function smallButton(parent, x, text, color, onClick)
+					local b = mk("TextButton", {
+						Position = UDim2.new(1, x, 0, 1), Size = UDim2.new(0, 22, 0, 20),
+						BackgroundColor3 = color or Color3.fromRGB(10, 9, 8), BorderSizePixel = 0,
+						Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), Text = text,
+					}, parent)
+					mk("UICorner", { CornerRadius = UDim.new(0, 4) }, b)
+					b.MouseButton1Click:Connect(onClick)
+					return b
+				end
+
+				rebuild = function()
+					for _, c in ipairs(holder:GetChildren()) do c:Destroy() end
+					local header = mk("TextLabel", {
+						BackgroundTransparency = 1, Position = UDim2.new(0, 4, 0, 0), Size = UDim2.new(1, -8, 0, 16),
+						Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.fromRGB(190, 175, 150),
+						TextXAlignment = Enum.TextXAlignment.Left, Text = "HÀNG CHỜ · ▲▼ đổi thứ tự",
+					}, holder)
+					mk("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(1, -150, 0, 0), Size = UDim2.new(0, 34, 0, 16), Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = header.TextColor3, Text = "SL" }, holder)
+					mk("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(1, -112, 0, 0), Size = UDim2.new(0, 30, 0, 16), Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = header.TextColor3, Text = "SKIP" }, holder)
+
+					for i, e in ipairs(q.list) do
+						local row = mk("Frame", { Position = UDim2.new(0, 0, 0, 18 + (i - 1) * 24), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = ROW, BorderSizePixel = 0 }, holder)
+						mk("UICorner", { CornerRadius = UDim.new(0, 4) }, row)
+						local done = isDone(e)
+						local text = "≡ " .. i .. ". " .. pretty(e.item) .. (done and "  ✓" or ("  " .. (e.done or 0) .. "/" .. e.count))
+						mk("TextLabel", {
+							BackgroundTransparency = 1, Position = UDim2.new(0, 6, 0, 0), Size = UDim2.new(1, -160, 1, 0),
+							Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+							TextColor3 = e.skip and Color3.fromRGB(120, 115, 110) or done and Color3.fromRGB(120, 220, 120) or Color3.fromRGB(235, 230, 220),
+							Text = text,
+						}, row)
+						local countBox = mk("TextBox", {
+							Position = UDim2.new(1, -150, 0, 1), Size = UDim2.new(0, 34, 0, 20), BackgroundColor3 = Color3.fromRGB(10, 9, 8), BorderSizePixel = 0,
+							Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), Text = tostring(e.count), ClearTextOnFocus = false,
+						}, row)
+						mk("UICorner", { CornerRadius = UDim.new(0, 4) }, countBox)
+						countBox.FocusLost:Connect(function()
+							local n = tonumber(countBox.Text)
+							if n and n >= 1 then e.count = math.floor(n); saveConfig() end
+							rebuild()
+						end)
+						smallButton(row, -108, e.skip and "✓" or "", e.skip and GOLD or nil, function()
+							e.skip = not e.skip; saveConfig(); rebuild()
+						end)
+						smallButton(row, -78, "▲", nil, function()
+							if i > 1 then q.list[i], q.list[i - 1] = q.list[i - 1], q.list[i]; saveConfig(); rebuild() end
+						end)
+						smallButton(row, -53, "▼", nil, function()
+							if i < #q.list then q.list[i], q.list[i + 1] = q.list[i + 1], q.list[i]; saveConfig(); rebuild() end
+						end)
+						smallButton(row, -27, "X", Color3.fromRGB(150, 50, 45), function()
+							table.remove(q.list, i); saveConfig(); rebuild()
+						end)
+					end
+					if #q.list == 0 then
+						mk("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(0, 6, 0, 18), Size = UDim2.new(1, -12, 0, 20), Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Color3.fromRGB(150, 140, 125), TextXAlignment = Enum.TextXAlignment.Left, Text = "(trống) – chọn món, nhập số lượng rồi bấm Thêm" }, holder)
+					end
+					holder.Size = UDim2.new(1, 0, 0, 18 + math.max(1, #q.list) * 24)
+					local nxt = bq:Next()
+					nextLabel.Text = "Tiếp theo: " .. (nxt and (pretty(nxt.item) .. " (" .. (nxt.done or 0) .. "/" .. nxt.count .. ")") or "–")
+					local sig = {}
+					for _, e in ipairs(q.list) do table.insert(sig, e.item .. (e.done or 0) .. "/" .. e.count .. tostring(e.skip)) end
+					bq.sig = table.concat(sig, ";")
+					pcall(folder.Refresh)
+				end
+
+				folder.AddButton("Reset tiến độ", function()
+					for _, e in ipairs(q.list) do e.done = 0 end
+					saveConfig(); rebuild()
+				end)
+				folder.AddButton("Xoá món đã xong", function()
+					for i = #q.list, 1, -1 do if isDone(q.list[i]) then table.remove(q.list, i) end end
+					saveConfig(); rebuild()
+				end)
+				folder.AddButton("Xoá hết hàng chờ", function()
+					table.clear(q.list)
+					saveConfig(); rebuild()
+				end)
+
+				rebuild()
+				-- Cập nhật tiến độ + trạng thái mỗi 2 giây
+				task.spawn(function()
+					while not state.stop do
+						task.wait(2)
+						pcall(function()
+							statusLabel.Text = q.enabled and bq.status or "Đang tắt"
+							local sig = {}
+							for _, e in ipairs(q.list) do table.insert(sig, e.item .. (e.done or 0) .. "/" .. e.count .. tostring(e.skip)) end
+							if table.concat(sig, ";") ~= bq.sig then rebuild() end
+						end)
+					end
+				end)
+			end kitcetBlenderQueueInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
 			local dapperShopFolder = toys.AddFolder("Dapper Bear Shop", true)
 			controls["Auto Beequips"] = dapperShopFolder.AddSwitch("Auto Buy Beequips", nil, "misc", "bqbuy")
 
@@ -76984,6 +77254,148 @@ more accurate dodging]],
 				})
 
 				controls["Auto Use Materials"] = rbcFolder.AddSwitch("Auto Use Materials", nil, "rbc", "materialsenabled")
+				do local function kitcetRbcStatsInit()
+				-- ===== KIT_CET: Thống kê RBC + báo Discord + phát hiện kẹt round =====
+					if type(cfg.kcrbc) ~= "table" then cfg.kcrbc = {} end
+					local s = cfg.kcrbc
+					for k, v in pairs({ runs = 0, best = 0, totalRounds = 0, totalTime = 0, stuckmin = 8, stuckquit = false, report = true, last = "chưa có" }) do
+						if s[k] == nil then s[k] = v end
+					end
+					local DRIVES = { "Blue", "Red", "White", "Glitched" }
+					local live = { inRun = false, round = nil, roundAt = 0, runAt = 0, times = {}, drives = nil, warned = false, ending = false }
+
+					local function fmt(sec)
+						sec = math.max(0, math.floor(sec))
+						if sec >= 3600 then return string.format("%dh%02dm", math.floor(sec / 3600), math.floor(sec % 3600 / 60)) end
+						return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
+					end
+					local function driveCounts()
+						local t = {}
+						local eggs = {}
+						pcall(function() eggs = gameApi:Cache("Eggs") or {} end)
+						for _, c in ipairs(DRIVES) do t[c] = eggs[c .. "Drive"] or 0 end
+						return t
+					end
+					local function post(msg)
+						if s.report and state.kitcetDcPost then pcall(state.kitcetDcPost, msg) end
+					end
+					local function gui(path)
+						local ok, obj = pcall(function()
+							local g = localPlayer.PlayerGui.ScreenGui
+							if path == "info" then return g.ChallengeInfo.RBChallengeInfo end
+							return g.RoboBearPrompt.MainFrame.Box.EndScreen
+						end)
+						return ok and obj or nil
+					end
+					local function currentRound()
+						local g = gui("info")
+						if not g or not g.Visible or g.Position.X.Scale >= 0.9 then return nil end
+						local r = nil
+						pcall(function() r = tonumber(string.match(g.MainFrame.RoundLabel.Text, "%d+")) end)
+						return r
+					end
+
+					local function endRun(completed)
+						if not live.inRun then return end
+						live.inRun = false
+						if live.round then live.times[live.round] = os.clock() - live.roundAt end
+						local dur = os.clock() - live.runAt
+						completed = completed or math.max(0, (live.round or 1) - 1)
+						task.delay(8, function() -- chờ nhận thưởng xong mới đếm Drive
+							local after = driveCounts()
+							local changes = {}
+							for _, c in ipairs(DRIVES) do
+								local d = (after[c] or 0) - ((live.drives or {})[c] or 0)
+								if d ~= 0 then table.insert(changes, c .. (d > 0 and " +" or " ") .. d) end
+							end
+							local slowR, slowT = nil, 0
+							for r, t in pairs(live.times) do if t > slowT then slowR, slowT = r, t end end
+							s.runs += 1
+							s.totalRounds += completed
+							s.totalTime += dur
+							local record = completed > s.best
+							if record then s.best = completed end
+							s.last = string.format("%d round • %s • Drive: %s", completed, fmt(dur), #changes > 0 and table.concat(changes, ", ") or "không đổi")
+							saveConfig()
+							post("🤖 **RBC xong**: qua **" .. completed .. " round** trong " .. fmt(dur)
+								.. (slowR and (" (round lâu nhất: " .. slowR .. " – " .. fmt(slowT) .. ")") or "")
+								.. (record and " 🏆 kỷ lục mới!" or "")
+								.. "\n🎁 Drive: " .. (#changes > 0 and table.concat(changes, ", ") or "không đổi")
+								.. "\n📊 Tổng: " .. s.runs .. " lượt, trung bình " .. string.format("%.1f", s.totalRounds / s.runs) .. " round, kỷ lục " .. s.best)
+						end)
+					end
+
+					state.kcRbcText = function()
+						local lines = { "🤖 Auto RBC: " .. (cfg.rbc.enabled and "BẬT" or "TẮT") }
+						if live.inRun and live.round then
+							table.insert(lines, "▶️ Đang ở round " .. live.round .. " (" .. fmt(os.clock() - live.roundAt) .. ", cả lượt " .. fmt(os.clock() - live.runAt) .. ")")
+						end
+						table.insert(lines, "⏮️ Lượt trước: " .. s.last)
+						if s.runs > 0 then
+							table.insert(lines, "📊 " .. s.runs .. " lượt • TB " .. string.format("%.1f", s.totalRounds / s.runs) .. " round • TB " .. fmt(s.totalTime / s.runs) .. "/lượt • kỷ lục " .. s.best)
+						end
+						return table.concat(lines, "\n")
+					end
+
+					local folder = controls.rbc.AddFolder("Thống kê RBC (KIT_CET)", true)
+					local roundLabel = folder.AddLabel("Round: –")
+					local lastLabel = folder.AddLabel("Lượt trước: " .. s.last)
+					local totalLabel = folder.AddLabel("Tổng: –")
+					pcall(function() lastLabel.TextWrapped = true; lastLabel.Size = UDim2.new(1, 0, 0, 30) end)
+					folder.AddSwitch("Báo kết quả RBC lên Discord", nil, "kcrbc", "report", { Tooltip = "Hết mỗi lượt: số round, thời gian, round lâu nhất, Drive nhận được.\nCần bật Discord Control (tab Webhook)." })
+					folder.AddSlider("Báo kẹt sau (phút, 0 = tắt)", nil, 0, 30, "kcrbc", "stuckmin", { Left = true })
+					folder.AddSwitch("Kẹt quá lâu thì tự kết thúc lượt", nil, "kcrbc", "stuckquit", { Tooltip = "Một round kéo dài quá số phút ở trên thì kết thúc lượt để nhận thưởng các round đã qua,\nrồi Auto RBC bắt đầu lượt mới." })
+					folder.AddButton("Reset thống kê RBC", function()
+						s.runs, s.best, s.totalRounds, s.totalTime, s.last = 0, 0, 0, 0, "chưa có"
+						saveConfig()
+					end)
+
+					task.spawn(function()
+						local endSeen = false
+						while not state.stop do
+							task.wait(1)
+							pcall(function()
+								local r = currentRound()
+								if r then
+									live.seenAt = os.clock()
+									if not live.inRun then
+										live.inRun, live.runAt, live.drives, live.times, live.round = true, os.clock(), driveCounts(), {}, nil
+									end
+									if r ~= live.round then
+										if live.round then live.times[live.round] = os.clock() - live.roundAt end
+										live.round, live.roundAt, live.warned = r, os.clock(), false
+									end
+									local inRound = os.clock() - live.roundAt
+									if (s.stuckmin or 0) > 0 and inRound > s.stuckmin * 60 and not live.warned then
+										live.warned = true
+										post("⚠️ RBC đứng ở round " .. r .. " đã " .. fmt(inRound) .. (s.stuckquit and cfg.rbc.enabled and ", đang kết thúc lượt để nhận thưởng" or ""))
+										if s.stuckquit and cfg.rbc.enabled then
+											pcall(function() gameApi:Event("RoboBearRoundEnd", true) end)
+										end
+									end
+								end
+
+								-- Màn hình kết thúc: "Rounds Completed: N"
+								local endScreen = gui("end")
+								local showing = endScreen and endScreen.Visible
+								if showing and not endSeen and live.inRun then
+									local n = nil
+									pcall(function() n = tonumber(string.match(endScreen.InfoLbl.Text, "Rounds Completed: (%d+)")) end)
+									endRun(n)
+								end
+								endSeen = showing and true or false
+
+								-- không thấy round nào 10 phút: coi như lượt đã kết thúc (thoát game, chết…)
+								if live.inRun and not r and os.clock() - (live.seenAt or os.clock()) > 600 then endRun(nil) end
+
+								roundLabel.Text = live.inRun and live.round and ("Round " .. live.round .. " • " .. fmt(os.clock() - live.roundAt) .. " • cả lượt " .. fmt(os.clock() - live.runAt)) or "Round: không trong RBC"
+								lastLabel.Text = "Lượt trước: " .. s.last
+								totalLabel.Text = s.runs > 0 and string.format("Tổng: %d lượt • TB %.1f round • kỷ lục %d", s.runs, s.totalRounds / s.runs, s.best) or "Tổng: chưa có lượt nào"
+							end)
+						end
+					end)
+				end kitcetRbcStatsInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
 				local cloudFolder = controls.rbc.AddFolder("Cloud Vial Materials", true)
 				cloudFolder.AddSwitch("Use One Cloud Vial", nil, "rbc", "cloudvial", { Tooltip = "Requires Auto Use Materials. Uses at most one vial per round while in a field." })
 				cloudFolder.AddDropdown("Cloud Vial Trigger", { "Selected Rounds", "When Struggling", "Either" }, nil, nil, "rbc", "cloudvialmode")
@@ -79301,9 +79713,11 @@ Are you sure you want to enable it?]])
 						"`!super on|off` – bật/tắt Super Giảm Lag",
 						"`!quests on|off` – bật/tắt nhiệm vụ Beesmas (Honey Bee, Bee Bear…)",
 						"`!prog on|off` – bật/tắt Tự động Tiến trình",
+						"`!rbc [on|off]` – xem round/thống kê RBC hoặc bật/tắt Auto RBC",
 						"`!errors` – xem 10 lỗi gần nhất của script",
 						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
-						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc (vd `!value Tween Speed 60`, `!value Target Build Blue`)",
+						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
+						"`!press <tên nút>` – bấm nút trong menu | `!type <tên ô> <nội dung>` – gõ vào ô nhập",
 						"`!preset dem|thuong` – áp preset Treo đêm / Chơi bình thường",
 						"`!route blue|alt|reset` – đổi route Tiến trình (hoặc dán JSON sau `!route`)",
 						"`!inv` – số bee, Royal Jelly, Ticket, Treat, Stinger…",
@@ -79471,7 +79885,8 @@ Are you sure you want to enable it?]])
 						local names = {}
 						for _, entry in pairs(_G.KitcetCtl or {}) do
 							if word == "" or string.find(string.lower(entry.title), word, 1, true) then
-								table.insert(names, entry.title .. " (" .. (entry.kind == "switch" and "bật/tắt" or entry.kind == "slider" and "số" or "chọn") .. ")")
+								local kindName = ({ switch = "bật/tắt", slider = "số", button = "nút → !press", textbox = "ô nhập → !type" })[entry.kind] or (entry.multiple and "chọn nhiều" or "chọn")
+								table.insert(names, entry.title .. " (" .. kindName .. ")")
 							end
 						end
 						table.sort(names)
@@ -79494,13 +79909,49 @@ Are you sure you want to enable it?]])
 						end
 						if not api then return dcSend("Không tìm thấy mục đó, gõ `!list <từ khoá>` để tìm") end
 						entry = entry or (_G.KitcetCtl or {})[string.lower(key)] or { kind = "switch" }
-						if entry.kind == "slider" then
+						if entry.kind == "textbox" then
+							return dcCommands.type(args)
+						elseif entry.kind == "slider" then
 							local n = tonumber(raw)
 							if not n then return dcSend("`" .. key .. "` cần một con số") end
 							api.Set(n)
 							return dcSend("🎚️ `" .. key .. "` = **" .. tostring(math.clamp(n, entry.min or n, entry.max or n)) .. "**")
 						elseif entry.kind == "dropdown" then
-							if entry.multiple then return dcSend("`" .. key .. "` chọn nhiều mục, dùng `!set` thay thế") end
+							if entry.multiple then
+								-- Chọn nhiều: "a, b, c" | "none" để bỏ hết
+								local all = {}
+								if entry.keyed then for k in pairs(entry.items or {}) do table.insert(all, k) end else for _, v in ipairs(entry.items or {}) do table.insert(all, v) end end
+								local chosen, names, missing = {}, {}, {}
+								if string.lower(raw) ~= "none" and string.lower(raw) ~= "không" then
+									for part in string.gmatch(raw, "[^,]+") do
+										local w = string.lower((string.gsub(part, "^%s*(.-)%s*$", "%1")))
+										local hit = nil
+										for _, item in ipairs(all) do
+											if string.lower(tostring(item)) == w then hit = item; break end
+										end
+										if not hit then
+											for _, item in ipairs(all) do
+												if w ~= "" and string.find(string.lower(tostring(item)), w, 1, true) then hit = item; break end
+											end
+										end
+										if hit then chosen[hit] = true; table.insert(names, tostring(hit)) elseif w ~= "" then table.insert(missing, w) end
+									end
+								end
+								if entry.blacklist then
+									-- Dropdown kiểu "loại trừ": config lưu các mục KHÔNG chọn
+									local stored = {}
+									for _, item in ipairs(all) do if not chosen[item] then stored[item] = true end end
+									local prev = entry.cfg and entry.key and entry.cfg[entry.key]
+									if entry.cfg and entry.key then entry.cfg[entry.key] = stored end
+									if entry.cb then pcall(entry.cb, stored, prev) end
+									saveConfig()
+								else
+									pcall(api.Set, chosen)
+								end
+								local msg = "📋 `" .. key .. "` = **" .. (#names > 0 and table.concat(names, ", ") or "(trống)") .. "**"
+								if #missing > 0 then msg ..= "\n⚠️ Không có mục: " .. table.concat(missing, ", ") end
+								return dcSend(msg)
+							end
 							local wanted = string.lower(raw)
 							local picked = nil
 							local function try(item)
@@ -79518,6 +79969,72 @@ Are you sure you want to enable it?]])
 							if v == nil then return dcSend("`" .. key .. "` là công tắc, dùng on/off") end
 							return dcSend(dcSetSwitch(key, v))
 						end
+					end
+
+					-- Tìm nút / ô nhập theo tên (đúng tên trước, rồi tên tiếng Việt, rồi chứa từ khoá)
+					local function dcFindKind(name, kind)
+						name = string.lower(name)
+						local registry = _G.KitcetCtl or {}
+						local e = registry[name]
+						if e and e.kind == kind then return e end
+						for _, entry in pairs(registry) do
+							if entry.kind == kind then
+								local ok, tr = pcall(ui.Tr, entry.title)
+								if ok and type(tr) == "string" and string.lower(tr) == name then return entry end
+							end
+						end
+						return nil
+					end
+
+					local function dcTypeInto(entry, raw)
+						local value = raw
+						if entry.number then
+							value = tonumber(raw)
+							if not value then return "`" .. entry.title .. "` cần một con số" end
+						end
+						pcall(function() entry.box.Text = tostring(value) end)
+						local ok, err = pcall(entry.cb, value)
+						if not ok then return "Lỗi ở `" .. entry.title .. "`: " .. tostring(err) end
+						return "⌨️ Đã nhập vào `" .. entry.title .. "`: " .. string.sub(tostring(value), 1, 80)
+					end
+
+					dcCommands.press = function(args)
+						local name = table.concat(args, " ")
+						if name == "" then return dcSend("Dùng: `!press <tên nút>` (gõ `!list <từ khoá>` để tìm nút)") end
+						local entry = dcFindKind(name, "button")
+						if not entry then
+							-- không có tên đúng: lấy nút duy nhất chứa từ khoá
+							local hits = {}
+							for _, e in pairs(_G.KitcetCtl or {}) do
+								if e.kind == "button" and string.find(string.lower(e.title), string.lower(name), 1, true) then table.insert(hits, e) end
+							end
+							if #hits == 1 then entry = hits[1]
+							elseif #hits > 1 then
+								local t = {}
+								for i = 1, math.min(#hits, 15) do t[i] = hits[i].title end
+								return dcSend("Có " .. #hits .. " nút khớp, ghi rõ hơn:\n" .. table.concat(t, "\n"))
+							else return dcSend("Không tìm thấy nút `" .. name .. "`") end
+						end
+						task.spawn(function()
+							local ok, err = pcall(entry.cb)
+							if not ok then dcSend("Lỗi khi bấm `" .. entry.title .. "`: " .. tostring(err)) end
+						end)
+						dcSend("🔘 Đã bấm `" .. entry.title .. "`")
+					end
+
+					dcCommands.type = function(args)
+						if #args < 2 then return dcSend("Dùng: `!type <tên ô> <nội dung>` (gõ `!list <từ khoá>` để tìm ô)") end
+						for i = #args - 1, 1, -1 do
+							local entry = dcFindKind(table.concat(args, " ", 1, i), "textbox")
+							if entry then return dcSend(dcTypeInto(entry, table.concat(args, " ", i + 1))) end
+						end
+						dcSend("Không tìm thấy ô nhập đó, gõ `!list <từ khoá>` để tìm")
+					end
+
+					dcCommands.rbc = function(args)
+						local v = dcOnOff(args[1])
+						if v ~= nil then return dcSend(dcSetSwitch("Auto RBC", v)) end
+						dcSend("\n" .. (state.kcRbcText and state.kcRbcText() or "Chưa có thống kê RBC"))
 					end
 
 					dcCommands.preset = function(args)
@@ -79913,8 +80430,8 @@ Are you sure you want to enable it?]])
 
 					local function scoutLoop()
 						cfg.combat.killvicious = false -- Scout không đánh, để dành cho Main
-						if not cfg.discordctl or not cfg.discordctl.enabled then
-							pcall(ui.Notify, "Vic Scout", "Bật Discord Control (tab Webhook) để Scout báo được cho Main")
+						if (not cfg.discordctl or not cfg.discordctl.enabled) and not writefile then
+							pcall(ui.Notify, "Vic Scout", "Executor không có writefile: bật Discord Control để Scout báo được cho Main")
 						end
 						while cfg.vicscout.role == "Scout" and not state.stop do
 							local ok, err = pcall(function()
@@ -79940,7 +80457,14 @@ Are you sure you want to enable it?]])
 									end
 									status("có Vicious, đứng chờ Main (không đánh)")
 									local waitUntil = os.clock() + 300
-									while model.Parent and os.clock() < waitUntil and cfg.vicscout.role == "Scout" do task.wait(2) end
+									local function fileReport(alive)
+										if scout.writeReport then scout.writeReport({ job = game.JobId, level = level, gifted = gifted, field = field, alive = alive, t = os.time(), by = localPlayer.Name }) end
+									end
+									while model.Parent and os.clock() < waitUntil and cfg.vicscout.role == "Scout" do
+										fileReport(true) -- báo qua file chung cho acc Main cùng máy
+										task.wait(5)
+									end
+									fileReport(false)
 									if cfg.vicscout.role ~= "Scout" then return end
 									status(model.Parent and "chờ quá 5 phút, đi tiếp" or "Vicious đã bị hạ, đi tiếp")
 								else
@@ -79956,12 +80480,14 @@ Are you sure you want to enable it?]])
 					end
 
 					-- Acc Main: nhận tin báo từ Scout và nhảy vào đúng server
-					state.kitcetScoutMsg = function(content)
+					local function joinVicious(jobId, level, field)
 						if cfg.vicscout.role ~= "Main" or scout.joining then return end
-						local jobId, level, _, field = string.match(content, "VICSCOUT|([%w%-]+)|(%d*)|(%d)|([^|`]*)")
 						if not jobId or jobId == game.JobId then return end
+						scout.tried = scout.tried or {}
+						if (scout.tried[jobId] or 0) >= 2 then return end -- vào hụt 2 lần (server đầy) thì bỏ
 						if findVicious() then return end -- server mình đang có Vicious thì đánh ở đây luôn
 						if state.viciousHop and state.viciousHop.fighting then return end
+						scout.tried[jobId] = (scout.tried[jobId] or 0) + 1
 						scout.joining = true
 						cfg.combat.killvicious = true
 						saveConfig()
@@ -79976,6 +80502,64 @@ Are you sure you want to enable it?]])
 						end)
 					end
 
+					-- Tin báo qua Discord
+					state.kitcetScoutMsg = function(content)
+						local jobId, level, _, field = string.match(content, "VICSCOUT|([%w%-]+)|(%d*)|(%d)|([^|`]*)")
+						if jobId then joinVicious(jobId, level, field) end
+					end
+
+					-- Tin báo qua file chung (acc phụ chạy kitcet_vichop.lua trên cùng máy, không cần Discord)
+					local VIC_DIR = "kitcet_vic"
+					local function readReports()
+						local out = {}
+						if not (readfile and isfile) then return out end
+						local paths = {}
+						pcall(function()
+							if listfiles and isfolder and isfolder(VIC_DIR) then
+								for _, p in ipairs(listfiles(VIC_DIR)) do
+									local name = string.match(tostring(p), "([^/\\]+)$") or ""
+									if string.match(name, "^%d+%.json$") or name == "last.json" then table.insert(paths, VIC_DIR .. "/" .. name) end
+								end
+							end
+						end)
+						if #paths == 0 then paths = { VIC_DIR .. "/last.json" } end
+						for _, p in ipairs(paths) do
+							pcall(function()
+								if isfile(p) then
+									local d = HttpService:JSONDecode(readfile(p))
+									if type(d) == "table" and d.job then table.insert(out, d) end
+								end
+							end)
+						end
+						return out
+					end
+
+					local function writeReport(data)
+						if not writefile then return end
+						pcall(function()
+							if makefolder and isfolder and not isfolder(VIC_DIR) then makefolder(VIC_DIR) end
+							local s = HttpService:JSONEncode(data)
+							writefile(VIC_DIR .. "/" .. localPlayer.UserId .. ".json", s)
+							writefile(VIC_DIR .. "/last.json", s)
+						end)
+					end
+					scout.writeReport = writeReport
+
+					local function mainFileLoop()
+						while cfg.vicscout.role == "Main" and not state.stop do
+							if not scout.joining and not (state.viciousHop and state.viciousHop.fighting) then
+								local best = nil
+								for _, d in ipairs(readReports()) do
+									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 then
+										if not best or d.t > best.t then best = d end
+									end
+								end
+								if best then joinVicious(best.job, best.level, best.field) end
+							end
+							task.wait(2)
+						end
+					end
+
 					state.kitcetScoutSetRole = function(role)
 						cfg.vicscout.role = role
 						saveConfig()
@@ -79985,6 +80569,7 @@ Are you sure you want to enable it?]])
 							threads:Add("kitcet_vicscout", scoutLoop)
 						elseif role == "Main" then
 							status("Main – chờ Scout báo Vicious")
+							threads:Add("kitcet_vicscout", mainFileLoop)
 						else
 							status("tắt")
 						end
@@ -79996,14 +80581,14 @@ Are you sure you want to enable it?]])
 						if role ~= cfg.vicscout.role then state.kitcetScoutSetRole(role) end
 					end)
 					pcall(function() scout.dropdown.SetValue(names[cfg.vicscout.role] or names.Off) end)
-					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main. Tất cả bật Discord Control cùng 1 kênh.")
-					pcall(function() help.TextWrapped = true; help.Size = UDim2.new(1, 0, 0, 30) end)
+					local help = folder.AddLabel("Alt chọn Scout (hoặc chạy kitcet_vichop.lua), acc chính chọn Main. Cùng máy: tự báo qua file, khác máy: bật Discord Control.")
+					pcall(function() help.TextWrapped = true; help.Size = UDim2.new(1, 0, 0, 44) end)
 					scout.label = folder.AddLabel("Vic Scout: tắt")
 
 					if cfg.vicscout.role == "Scout" then
 						task.delay(3, function() state.kitcetScoutSetRole("Scout") end)
 					elseif cfg.vicscout.role == "Main" then
-						status("Main – chờ Scout báo Vicious")
+						task.delay(3, function() state.kitcetScoutSetRole("Main") end)
 					end
 				end kitcetVicScoutInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
