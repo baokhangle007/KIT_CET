@@ -1,6 +1,6 @@
 -- Apply branding before the startup guard, including an already-running window.
 do
-	local titleText = "KIT_CET"
+	local titleText = "Kit Cét"
 	local connections = _G.AtlasTitleConnections
 	if type(connections) == "table" then
 		for _, connection in pairs(connections) do
@@ -15,7 +15,7 @@ do
 	local function updateTitle(label)
 		if not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
 		local text = string.lower(label.Text)
-		if not ((string.find(text, "atlas", 1, true) and string.find(text, "by", 1, true)) or string.find(text, "kit_cet", 1, true)) then return end
+		if not ((string.find(text, "atlas", 1, true) and string.find(text, "by", 1, true)) or string.find(text, "kit_cet", 1, true) or string.find(text, "kit c", 1, true)) then return end
 		if label.Name ~= "Title" and not (label.Parent and label.Parent.Name == "Bar") then return end
 		label.Text = titleText
 		if watched[label] then return end
@@ -702,6 +702,7 @@ local cfg = {
 		closeroundsonly = false,
 		trailhue = 190,
 		uihue = 215,
+		kitcettheme = true,
 		rainbowui = false,
 		rainbowspeed = 10,
 		uibrightness = 100,
@@ -3223,8 +3224,8 @@ connections:Add("stopdrag", UserInputService.InputEnded:Connect(function(n)
 	end
 end))
 
-	local title = "KIT_CET"
-	local uicolor = _G.uicolor and _G.uicolor or Color3.fromRGB(41, 74, 122)
+	local title = "Kit Cét"
+	local uicolor = _G.uicolor and _G.uicolor or Color3.fromRGB(204, 122, 31)
 	local isDesktop = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
 
 	if _G.background then
@@ -3983,7 +3984,7 @@ end))
 	do
 		local clone = uiParts.bar:Clone()
 		local indicator = clone.Indicator
-		clone.Title.Text = "KIT_CET"
+		clone.Title.Text = "Kit Cét"
 		clone.Parent = ImageLabel
 
 		local windowExpanded = true
@@ -54606,30 +54607,50 @@ local qolIcons = {
 	end
 
 	function combat:ApplyTheme()
+		-- KIT_CET: theme "Nhật thực" đen - vàng cam (bật mặc định, tắt khi dùng Rainbow GUI)
+		local kc=cfg.rbc.kitcettheme~=false and not cfg.rbc.rainbowui
 		local hue=(cfg.rbc.uihue or 215)/360
 		if cfg.rbc.rainbowui then hue=(os.clock()*(cfg.rbc.rainbowspeed or 10)/360)%1 end
+		if kc then hue=30/360 end
 		local brightness=math.clamp((cfg.rbc.uibrightness or 100)/100,0.1,1)
-		_G.uicolor=Color3.fromHSV(hue,0.66,0.48*brightness)
+		_G.uicolor=kc and Color3.fromHSV(hue,0.85,0.8*brightness) or Color3.fromHSV(hue,0.66,0.48*brightness)
 		self.themeOriginal=self.themeOriginal or setmetatable({}, {__mode="k"})
-		local borderColor=Color3.fromHSV((cfg.rbc.outlinehue or 190)/360,1,math.clamp((cfg.rbc.outlinebrightness or 100)/100,0,1))
+		local borderColor=kc and Color3.fromRGB(255,176,46) or Color3.fromHSV((cfg.rbc.outlinehue or 190)/360,1,math.clamp((cfg.rbc.outlinebrightness or 100)/100,0,1))
+		local outlineOn=cfg.rbc.uioutline or kc
+		local thickness=kc and 1 or (cfg.rbc.outlinethickness or 2)
 		if not self.themeScan or os.clock()-self.themeScan>1 then
 			self.themeScan=os.clock()
 			self.themeObjects=_G.atlas and _G.atlas:GetDescendants() or {}
 		end
 		for _, object in ipairs(self.themeObjects) do
+			if object.Name=="Title" and object:IsA("TextLabel") and object.Parent and object.Parent.Name=="Bar" then
+				object.TextColor3=kc and Color3.fromRGB(255,214,140) or Color3.fromRGB(255,255,255)
+			end
 			if object:IsA("GuiObject") and object.BackgroundTransparency<1 and not (object.GetAttribute and object:GetAttribute("AtlasPreserveBeeColors")) then
 				local original=self.themeOriginal[object] or object.BackgroundColor3; self.themeOriginal[object]=original
 				local _,_,value=original:ToHSV()
-				object.BackgroundColor3=Color3.fromHSV(hue,0.45,value*brightness)
+				if kc then
+					if value>0.35 and value<0.9 then
+						-- màu nhấn (thanh tiêu đề, nút đang bật): vàng cam rực
+						object.BackgroundColor3=Color3.fromHSV(hue,0.85,math.min(1,value*1.7)*brightness)
+					elseif value>=0.9 then
+						object.BackgroundColor3=Color3.fromHSV(hue,0.25,value*brightness)
+					else
+						-- nền: đen ánh nâu như nhật thực
+						object.BackgroundColor3=Color3.fromHSV(hue,0.4,value*0.75*brightness)
+					end
+				else
+					object.BackgroundColor3=Color3.fromHSV(hue,0.45,value*brightness)
+				end
 				local eligible=object:IsA("Frame") or object:IsA("ScrollingFrame") or object:IsA("TextButton") or object:IsA("TextBox") or object:IsA("ImageButton")
 				local stroke=object:FindFirstChild("AtlasOutline")
 				local glow=object:FindFirstChild("AtlasOutlineGlow")
-				if eligible and cfg.rbc.uioutline then
+				if eligible and outlineOn then
 					if not stroke then stroke=Instance.new("UIStroke"); stroke.Name="AtlasOutline"; stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; stroke.Parent=object end
-					stroke.Color=borderColor; stroke.Thickness=cfg.rbc.outlinethickness or 2; stroke.Enabled=true
+					stroke.Color=borderColor; stroke.Thickness=thickness; stroke.Transparency=kc and 0.35 or 0; stroke.Enabled=true
 					if cfg.rbc.outlineneon then
 						if not glow then glow=Instance.new("UIStroke"); glow.Name="AtlasOutlineGlow"; glow.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; glow.Parent=object end
-						glow.Color=borderColor; glow.Thickness=(cfg.rbc.outlinethickness or 2)+4; glow.Transparency=0.75; glow.Enabled=true
+						glow.Color=borderColor; glow.Thickness=thickness+(kc and 3 or 4); glow.Transparency=kc and 0.88 or 0.75; glow.Enabled=true
 					elseif glow then glow.Enabled=false end
 				else
 					if stroke then stroke.Enabled=false end
@@ -77765,8 +77786,8 @@ end
 				local debug_ = controls.debug
 				local Debug = debug_.AddFolder("Debug")
 				local appearance = debug_.AddFolder("GUI Colors and Outlines", true)
-				appearance.SetVisible(false)
 				local function restyle() state.rbcCombat:ApplyTheme() end
+				appearance.AddSwitch("Theme KIT_CET (Nhật thực)", restyle, "rbc", "kitcettheme", { Tooltip = "Menu đen - vàng cam, viền vàng. Tắt để dùng màu tự chỉnh bên dưới." })
 				appearance.AddSwitch("Rainbow GUI", restyle, "rbc", "rainbowui")
 				appearance.AddSlider("Rainbow Speed (degrees/sec)", restyle, 1, 90, "rbc", "rainbowspeed", {Left=true})
 				appearance.AddSlider("GUI Brightness", restyle, 10, 100, "rbc", "uibrightness", {Left=true})
@@ -77775,7 +77796,6 @@ end
 				appearance.AddSlider("Outline Brightness", restyle, 0, 100, "rbc", "outlinebrightness", {Left=true})
 				appearance.AddSwitch("Neon Outline", restyle, "rbc", "outlineneon")
 				appearance.AddSlider("Outline Thickness", restyle, 1, 8, "rbc", "outlinethickness", {Left=true})
-				appearance.SetVisible(false)
 				local antiLagFolder = debug_.AddFolder("Anti Lag", true)
 				local detectedFolder = debug_.AddFolder("Detected Features")
 				detectedFolder.SetVisible(true)
