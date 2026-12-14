@@ -4,6 +4,20 @@ _G.KitcetXmasYear = function()
 	return t.month >= 10 and t.year or t.year - 1
 end
 
+-- KIT_CET: đoạn code chạy lại script sau khi nhảy server.
+-- Dùng bản lưu trong máy (kitcet_cache.lua, làm mới sau 30 phút) để khỏi tải 3 MB từ GitHub mỗi lần nhảy
+-- (nhiều acc tải liên tục sẽ bị GitHub chặn 429 -> loadstring trả nil -> "attempt to call a nil value").
+-- Tải hỏng thì thử lại 5 lần, vẫn hỏng thì báo lỗi rõ ràng thay vì lỗi nil.
+_G.KitcetReloadCode = function(url)
+	return 'local U="' .. url .. '" local C="kitcet_cache.lua" local s,f '
+		.. 'pcall(function() if isfile and isfile(C) and isfile(C..".t") and os.time()-(tonumber(readfile(C..".t")) or 0)<1800 then s=readfile(C) end end) '
+		.. 'if s then f=loadstring(s) end '
+		.. 'if not f then for i=1,5 do local ok,r=pcall(game.HttpGet,game,U) '
+		.. 'if ok and type(r)=="string" then f=loadstring(r) if f then pcall(writefile,C,r) pcall(writefile,C..".t",tostring(os.time())) break end end '
+		.. 'task.wait(5*i) end end '
+		.. 'if f then f() else warn("KIT_CET: không tải được script từ GitHub (mạng/429), thử chạy lại sau") end'
+end
+
 -- Apply branding before the startup guard, including an already-running window.
 do
 	local titleText = "Kit Cét"
@@ -80514,7 +80528,7 @@ Are you sure you want to enable it?]])
 					-- Sau khi nhảy server, tự chạy lại script (khỏi cần autoexec)
 					local function queueReload()
 						local q = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
-						if q then pcall(q, 'loadstring(game:HttpGet("' .. SCRIPT_URL .. '"))()') end
+						if q then pcall(q, _G.KitcetReloadCode(SCRIPT_URL)) end
 					end
 
 					local function findVicious()
@@ -80751,7 +80765,7 @@ Are you sure you want to enable it?]])
 					end
 					local function queueReload()
 						local q = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
-						if q then pcall(q, 'loadstring(game:HttpGet("' .. SCRIPT_URL .. '"))()') end
+						if q then pcall(q, _G.KitcetReloadCode(SCRIPT_URL)) end
 					end
 
 					local function sproutType(part)
