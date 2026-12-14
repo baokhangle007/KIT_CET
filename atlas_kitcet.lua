@@ -336,6 +336,7 @@ local cfg = {
 		supermute = true,
 		superbgfps = 10,
 		superautoram = 0,
+		superultra = false,
 	},
 	amulet = {
 		ant = false,
@@ -79080,10 +79081,31 @@ Are you sure you want to enable it?]])
 						if not inst.AlwaysOnTop and not superLagSkip(inst) then
 							inst.Enabled = false
 						end
+					elseif (cls == "Decal" or cls == "Texture") and cfg.antilag.superultra then
+						-- Ultra: xoá hình dán trên mọi vật (giữ token, tổ mình, hoa)
+						if not superLagSkip(inst) then inst:Destroy() end
 					elseif cls ~= "Terrain" and inst:IsA("BasePart") then
 						inst.CastShadow = false
 						inst.Reflectance = 0
+						if cfg.antilag.superultra and not superLagSkip(inst) then
+							-- Ultra: mọi vật thành nhựa trơn (bỏ vật liệu cỏ, gỗ, đá… tốn GPU/RAM)
+							inst.Material = Enum.Material.SmoothPlastic
+							pcall(function() inst.MaterialVariant = "" end)
+						end
 					end
+				end
+
+				-- Ultra: ánh sáng + nước ở mức thấp nhất
+				local function superLagUltraWorld()
+					if not cfg.antilag.superultra then return end
+					pcall(function() Lighting.GlobalShadows = false end)
+					pcall(function() Lighting.EnvironmentDiffuseScale = 0; Lighting.EnvironmentSpecularScale = 0 end)
+					pcall(function() if sethiddenproperty then sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility) end end)
+					pcall(function()
+						local t = workspace.Terrain
+						t.WaterWaveSize, t.WaterWaveSpeed, t.WaterReflectance, t.WaterTransparency = 0, 0, 0, 0
+					end)
+					pcall(function() if sethiddenproperty then sethiddenproperty(workspace.Terrain, "Decoration", false) end end)
 				end
 
 				local function superLagLighting(inst)
@@ -79266,6 +79288,7 @@ Are you sure you want to enable it?]])
 					-- 2. Đồ hoạ thấp nhất
 					pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
 					pcall(function() settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level04 end)
+					superLagUltraWorld()
 					-- Âm thanh ngoài workspace (nhạc nền, UI) cũng tắt tiếng
 					for _, root in ipairs({ game:GetService("SoundService"), localPlayer:FindFirstChild("PlayerGui") }) do
 						if root then
@@ -79308,7 +79331,7 @@ Are you sure you want to enable it?]])
 					-- 4. Đồ mới sinh ra cũng bị xử lý luôn
 					connections:Add("superlag_ws", workspace.DescendantAdded:Connect(function(inst)
 						local cls = inst.ClassName
-						if superLagKill[cls] or cls == "SpecialMesh" or cls == "Explosion" or cls == "Sound" or cls == "BillboardGui" or cls == "SurfaceGui" or inst:IsA("BasePart") then
+						if superLagKill[cls] or cls == "SpecialMesh" or cls == "Explosion" or cls == "Sound" or ((cls == "Decal" or cls == "Texture") and cfg.antilag.superultra) or cls == "BillboardGui" or cls == "SurfaceGui" or inst:IsA("BasePart") then
 							task.defer(function()
 								if superLag.on and inst.Parent then
 									if #superLag.keep == 0 or not superLag.keep[1].Parent then superLagBuildKeep() end
@@ -79369,7 +79392,7 @@ Are you sure you want to enable it?]])
 				end, 10, 60, "antilag", "superfps", { Left = true })
 				pcall(controls["Super Lag FPS"].Set, tonumber(cfg.antilag.superfps) or 30)
 
-				controls["Super Lag View Distance"] = antiLagFolder.AddSlider("Super Lag View Distance", nil, 100, 1000, "antilag", "superview", { Left = true })
+				controls["Super Lag View Distance"] = antiLagFolder.AddSlider("Super Lag View Distance", nil, 50, 1000, "antilag", "superview", { Left = true })
 				pcall(controls["Super Lag View Distance"].Set, tonumber(cfg.antilag.superview) or 350)
 
 				controls["Super Remove Flowers"] = antiLagFolder.AddSwitch("Super Remove Flowers", function(enabled)
@@ -79379,6 +79402,22 @@ Are you sure you want to enable it?]])
 				end, "antilag", "superflowers", { Tooltip = "Xoá hoa để giảm RAM rất nhiều.\nTự bỏ qua nếu bạn bật farm lá, Flower Health Routing hoặc quest kiến.\nTắt cái này nếu muốn nhìn thấy hoa (cần rejoin để hoa hiện lại)." })
 
 				-- ===== KIT_CET: thêm cho Super Anti Lag =====
+				antiLagFolder.AddSwitch("Super Ultra (đồ hoạ thấp nhất)", function(enabled)
+					if enabled and superLag.on then
+						-- áp ngay lên map hiện tại (quét từng đợt cho đỡ đơ)
+						task.spawn(function()
+							superLagUltraWorld()
+							local list = workspace:GetDescendants()
+							for i = 1, #list do
+								if not superLag.on or not cfg.antilag.superultra then return end
+								pcall(superLagStrip, list[i])
+								if i % 3000 == 0 then task.wait() end
+							end
+						end)
+					elseif not enabled and superLag.on then
+						ui.Notify("Super Ultra", "Đã tắt. Vật liệu/hình dán đã đổi sẽ trở lại khi rejoin.")
+					end
+				end, "antilag", "superultra", { Tooltip = "Cần bật Super Anti Lag. Thêm:\n- mọi vật thành nhựa trơn, xoá hình dán (giữ token, hoa, tổ mình)\n- tắt bóng toàn cảnh, ánh sáng kiểu cũ nhẹ nhất\n- nước phẳng, không sóng không phản chiếu\nMap trông đơn giản như khối màu nhưng farm vẫn chạy bình thường." })
 				antiLagFolder.AddSwitch("Super tắt âm thanh", function(enabled)
 					if not superLag.on then return end
 					if enabled then
