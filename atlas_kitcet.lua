@@ -80508,7 +80508,7 @@ Are you sure you want to enable it?]])
 						if jobId then joinVicious(jobId, level, field) end
 					end
 
-					-- Tin báo qua file chung (acc phụ chạy kitcet_vichop.lua trên cùng máy, không cần Discord)
+					-- Tin báo qua file chung (acc phụ chạy Scout trên cùng máy, không cần Discord)
 					local VIC_DIR = "kitcet_vic"
 					local function readReports()
 						local out = {}
@@ -80581,7 +80581,7 @@ Are you sure you want to enable it?]])
 						if role ~= cfg.vicscout.role then state.kitcetScoutSetRole(role) end
 					end)
 					pcall(function() scout.dropdown.SetValue(names[cfg.vicscout.role] or names.Off) end)
-					local help = folder.AddLabel("Alt chọn Scout (hoặc chạy kitcet_vichop.lua), acc chính chọn Main. Cùng máy: tự báo qua file, khác máy: bật Discord Control.")
+					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main. Cùng máy: tự báo qua file, khác máy: bật Discord Control.")
 					pcall(function() help.TextWrapped = true; help.Size = UDim2.new(1, 0, 0, 44) end)
 					scout.label = folder.AddLabel("Vic Scout: tắt")
 
