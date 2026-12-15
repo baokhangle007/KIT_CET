@@ -44955,7 +44955,16 @@ do
 			end
 		end
 
-		if questionBox.Visible and not (localPlayer.PlayerGui.ScreenGui.RewardsPopUp.Visible or (state and state.kcAmuletHold and os.clock() < state.kcAmuletHold)) then
+		local kcKeepQuestion = false
+		pcall(function()
+			-- KIT_CET: bảng hỏi "dùng Ant Pass?" khi đứng ở Ant Challenge -> không tự bấm No (để bạn/script bấm Yes)
+			local toyA = workspace.Toys:FindFirstChild("Ant Challenge")
+			if toyA and distanceTo(toyA.Platform.Position, true) < 25 then kcKeepQuestion = true end
+			for _, d in ipairs(questionBox:GetDescendants()) do
+				if d:IsA("TextLabel") and (string.find(d.Text, "Ant Pass", 1, true) or string.find(d.Text, "Ant Challenge", 1, true)) then kcKeepQuestion = true break end
+			end
+		end)
+		if questionBox.Visible and not kcKeepQuestion and not (localPlayer.PlayerGui.ScreenGui.RewardsPopUp.Visible or (state and state.kcAmuletHold and os.clock() < state.kcAmuletHold)) then
 			local noButton = questionBox.Box.NoButton
 
 			while questionBox.Visible do
@@ -57785,7 +57794,18 @@ end
 					return f and f.Name == "Ant Field"
 				end
 
+				local function kcYes()
+					local qb0 = localPlayer.PlayerGui.ScreenGui:FindFirstChild("QuestionBox")
+					if qb0 and qb0.Visible then
+						local yb = qb0.Box:FindFirstChild("YesButton")
+						if yb then
+							pcall(function() input:pressButton(yb, true, true) end)
+							pcall(function() input:pressButton(yb, true, true, true) end) -- cả Activated
+						end
+					end
+				end
 				while not antStarted() and os.clock() - now < 4 do
+					kcYes()
 					RunService.Heartbeat:Wait()
 				end
 
@@ -57802,9 +57822,7 @@ end
 					local qb = localPlayer.PlayerGui.ScreenGui:FindFirstChild("QuestionBox")
 					local t2 = os.clock()
 					while not antStarted() and os.clock() - t2 < 5 do
-						if qb and qb.Visible then
-							pcall(function() input:pressButton(qb.Box.YesButton, true, true) end)
-						end
+						kcYes()
 						RunService.Heartbeat:Wait()
 					end
 				end
