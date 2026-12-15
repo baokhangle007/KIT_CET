@@ -79673,6 +79673,34 @@ Are you sure you want to enable it?]])
 					end, "antilag", "noeffects", { Tooltip = "Xoá mọi hiệu ứng hình ảnh: hạt, vệt sáng, khói, lửa, đèn, nổ, làm mờ/đổi màu màn hình.\nTự bật Hide Particles. Farm vẫn chạy bình thường (token, hoa, bong bóng giữ nguyên)." })
 				end
 
+				-- ===== KIT_CET: Ẩn thông báo nhặt đồ ở góc màn hình ("+1 Blueberry (from ...)") =====
+				do
+					if cfg.antilag.hidealerts == nil then cfg.antilag.hidealerts = true end
+					local function alertsFrame()
+						local sg = localPlayer.PlayerGui:FindFirstChild("ScreenGui")
+						return sg and sg:FindFirstChild("Alerts")
+					end
+					local function applyAlerts()
+						local a = alertsFrame()
+						if not a then return end
+						-- chỉ ẩn khung (script vẫn đọc được chữ thông báo như cũ)
+						local want = not (cfg and cfg.antilag.hidealerts)
+						if a.Visible ~= want then a.Visible = want end
+					end
+					local function hookAlerts()
+						local a = alertsFrame()
+						if not a then return end
+						connections:Cancel("kc_hidealerts")
+						connections:Add("kc_hidealerts", a:GetPropertyChangedSignal("Visible"):Connect(function()
+							if cfg and cfg.antilag.hidealerts and a.Visible then a.Visible = false end
+						end))
+						applyAlerts()
+					end
+					antiLagFolder.AddSwitch("Ẩn thông báo nhặt đồ", function() hookAlerts(); applyAlerts() end, "antilag", "hidealerts", { Tooltip = "Ẩn các dòng thông báo ở góc màn hình như \"+1 Blueberry (from Rhino Beetle)\", \"+175 Honey\"...\nScript vẫn đọc được thông báo để làm việc bình thường." })
+					task.defer(hookAlerts)
+					connections:Add("kc_hidealerts_char", localPlayer.CharacterAdded:Connect(function() task.wait(2); hookAlerts() end))
+				end
+
 				local maxLagFn
 				antiLagFolder.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
 				maxLagFn = function()
