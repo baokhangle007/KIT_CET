@@ -80737,10 +80737,16 @@ Are you sure you want to enable it?]])
 					local function score(d)
 						return (d.gifted and 100 or 0) + (tonumber(d.level) or 0)
 					end
+					-- Field đã mở khoá với acc này chưa (chưa biết field thì cứ vào)
+					local function fieldOk(field)
+						if type(field) ~= "string" or field == "" or field == "?" then return true end
+						local ok, res = pcall(function() return availableFields == nil or availableFields[field] ~= nil end)
+						return not ok or res
+					end
 
 					state.kitcetScoutMsg = function(content)
 						local jobId, level, gifted, field = string.match(content, "VICSCOUT|([%w%-]+)|(%d*)|(%d)|([^|`]*)")
-						if jobId and wanted(level, gifted == "1") then joinVicious(jobId, level, field) end
+						if jobId and wanted(level, gifted == "1") and fieldOk(field) then joinVicious(jobId, level, field) end
 					end
 
 					-- Tin báo qua file chung (acc phụ chạy Scout trên cùng máy, không cần Discord)
@@ -80785,7 +80791,7 @@ Are you sure you want to enable it?]])
 							if not scout.joining and not (state.viciousHop and state.viciousHop.fighting) then
 								local best = nil
 								for _, d in ipairs(readReports()) do
-									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 and wanted(d.level, d.gifted) then
+									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 and wanted(d.level, d.gifted) and fieldOk(d.field) then
 										-- ưu tiên Gifted, rồi level cao
 										if not best or score(d) > score(best) then best = d end
 									end
@@ -80989,6 +80995,11 @@ Are you sure you want to enable it?]])
 					-- ---------- Main ----------
 					local function joinSprout(jobId, kind, field)
 						if ss.role ~= "Main" or sc.joining then return end
+						-- field chưa mở khoá (chưa đủ ong) thì không vào
+						if type(field) == "string" and field ~= "" then
+							local ok, open = pcall(function() return availableFields == nil or availableFields[field] ~= nil end)
+							if ok and not open then return end
+						end
 						if not jobId or jobId == game.JobId then return end
 						if (sc.tried[jobId] or 0) >= 2 then return end
 						if findSprout(false) then return end -- server mình đang có Sprout thì farm ở đây
