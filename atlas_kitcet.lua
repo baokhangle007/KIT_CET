@@ -77380,11 +77380,26 @@ more accurate dodging]],
 							if record then s.best = completed end
 							s.last = string.format("%d round • %s • Drive: %s", completed, fmt(dur), #changes > 0 and table.concat(changes, ", ") or "không đổi")
 							saveConfig()
-							post("🤖 **RBC xong**: qua **" .. completed .. " round** trong " .. fmt(dur)
+							local sentEmbed = false
+							if s.report and state.kcSendEmbed then
+								sentEmbed = state.kcSendEmbed({
+									title = "🤖 RBC xong" .. (record and " 🏆 kỷ lục mới!" or ""),
+									description = "**" .. localPlayer.Name .. "** qua **" .. completed .. " round** trong " .. fmt(dur),
+									color = 0xCC7A1F,
+									fields = {
+										{ name = "⏱️ Round lâu nhất", value = slowR and ("Round " .. slowR .. " – " .. fmt(slowT)) or "–", inline = true },
+										{ name = "🎁 Drive", value = #changes > 0 and table.concat(changes, ", ") or "không đổi", inline = true },
+										{ name = "📊 Tổng", value = s.runs .. " lượt · TB " .. string.format("%.1f", s.totalRounds / s.runs) .. " round · kỷ lục " .. s.best .. " · TB " .. fmt(s.totalTime / s.runs) .. "/lượt" },
+									},
+									footer = { text = "KIT_CET • Thống kê RBC" },
+									timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+								})
+							end
+							if not sentEmbed then post("🤖 **RBC xong**: qua **" .. completed .. " round** trong " .. fmt(dur)
 								.. (slowR and (" (round lâu nhất: " .. slowR .. " – " .. fmt(slowT) .. ")") or "")
 								.. (record and " 🏆 kỷ lục mới!" or "")
 								.. "\n🎁 Drive: " .. (#changes > 0 and table.concat(changes, ", ") or "không đổi")
-								.. "\n📊 Tổng: " .. s.runs .. " lượt, trung bình " .. string.format("%.1f", s.totalRounds / s.runs) .. " round, kỷ lục " .. s.best)
+								.. "\n📊 Tổng: " .. s.runs .. " lượt, trung bình " .. string.format("%.1f", s.totalRounds / s.runs) .. " round, kỷ lục " .. s.best) end
 						end)
 					end
 
@@ -81296,6 +81311,19 @@ Are you sure you want to enable it?]])
 						return ok
 					end
 					state.kcHopReportSend = function() return send(true) end
+					-- Gửi 1 embed bất kỳ: ưu tiên Webhook URL, không có thì qua bot
+					state.kcSendEmbed = function(embed)
+						local ok = false
+						if cfg.webhook and cfg.webhook.url and cfg.webhook.url ~= "" then
+							ok = httprequest({
+								Method = "POST", Url = cfg.webhook.url,
+								Headers = { ["Content-Type"] = "application/json" },
+								Body = HttpService:JSONEncode({ username = "KIT_CET", embeds = { embed } }),
+							}, "KIT_CET: gửi webhook lỗi") ~= nil
+						end
+						if not ok and state.kitcetDcEmbed then ok = state.kitcetDcEmbed(embed) end
+						return ok
+					end
 					state.kcHopCount = function(k)
 						rep[k] = (rep[k] or 0) + 1
 						save()
