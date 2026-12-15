@@ -70089,7 +70089,14 @@ end
 						logger.log("Purchasing hive slot")
 						-- KIT_CET: đặt giờ thử lại TRƯỚC, lỡ có lỗi giữa chừng thì không lặp liên tục làm nhân vật đứng im
 						progression.nextSlotTry = os.clock() + 90
-						gameApi:CacheUpdate()
+						do -- KIT_CET: cập nhật dữ liệu có giới hạn 8 giây (trước đây có thể treo)
+							local doneU = false
+							task.spawn(function() pcall(function() gameApi:CacheUpdate() end) doneU = true end)
+							local tU = os.clock()
+							while not doneU and os.clock() - tU < 8 do task.wait(0.1) end
+							if not doneU then logger.warn("Hive slot: cập nhật dữ liệu quá lâu, bỏ qua") end
+						end
+						logger.log("Hive slot: kiểm tra giá")
 
 						local fc = secureCall(gameApi.ItemPackages.GetCost, slotPackage, gameApi:Cache())
 						local freshAmount = (type(fc) == "table" and (fc.Amount or (fc[1] and fc[1].Amount))) or amount
@@ -70125,9 +70132,22 @@ end
 									break
 								end
 
-								local okGo, errGo = pcall(goTo, destination, "Mountaintop Shop")
-								if not okGo then
-									logger.warn("Hive slot: không tới được shop (" .. tostring(errGo) .. "), vẫn thử mua tại chỗ")
+								-- KIT_CET: đi tới shop tối đa 25 giây, quá thì dừng lại và thử mua tại chỗ
+								logger.log("Hive slot: đi tới shop", attempt)
+								local goDone, goErr = false, nil
+								local goThread = task.spawn(function()
+									local okGo, errGo = pcall(goTo, destination, "Mountaintop Shop")
+									if not okGo then goErr = errGo end
+									goDone = true
+								end)
+								local tGo = os.clock()
+								while not goDone and os.clock() - tGo < 25 and not state.stop do task.wait(0.25) end
+								if not goDone then
+									pcall(task.cancel, goThread)
+									pcall(stopMovement)
+									logger.warn("Hive slot: đi tới shop quá 25 giây, thử mua tại chỗ")
+								elseif goErr then
+									logger.warn("Hive slot: không tới được shop (" .. tostring(goErr) .. "), vẫn thử mua tại chỗ")
 								end
 
 								local arriveDeadline = os.clock() + 6
@@ -70157,7 +70177,20 @@ end
 								if cpOk and cp == false then logger.log("Hive slot: game báo chưa mua được kiểu gói này") end
 
 								logger.log("Hive slot try", attempt, "Type", tostring(shape.Type), "CanPurchase", cpOk and tostring(cp) or "error", "distance", math.floor(distanceTo(destination)))
-								bought = progression:Purchase(shape)
+								do -- KIT_CET: gọi mua có giới hạn 15 giây
+									local pDone, pRes = false, false
+									local pThread = task.spawn(function()
+										local okP, res = pcall(function() return progression:Purchase(shape) end)
+										pRes = okP and res or false
+										if not okP then logger.warn("Hive slot: lỗi khi mua: " .. tostring(res)) end
+										pDone = true
+									end)
+									local tP = os.clock()
+									while not pDone and os.clock() - tP < 15 do task.wait(0.1) end
+									if not pDone then pcall(task.cancel, pThread) logger.warn("Hive slot: mua quá lâu, bỏ qua lần này") end
+									bought = pRes
+									logger.log("Hive slot: kết quả lần", attempt, bought and "ĐÃ MUA" or "chưa được")
+								end
 
 								if not bought and progression.pendingPurchase then
 									progression.slotShape = (progression.slotShape or 0) + 1
