@@ -74252,6 +74252,49 @@ do
 end
 
 	local Home = controls.home.AddFolder("Home")
+	do -- KIT_CET: hình ở đầu tab Home
+		-- Thứ tự: file kitcet_home.png/.jpg trong workspace executor -> link/ID đặt ở tab Config -> ảnh avatar của bạn
+		local holder = Home.AddLabel("")
+		holder.Text = ""
+		holder.Size = UDim2.new(1, -10, 0, 120)
+		local img = Instance.new("ImageLabel")
+		img.Name = "KitcetHomeImage"
+		img.BackgroundTransparency = 1
+		img.ScaleType = Enum.ScaleType.Fit
+		img.Size = UDim2.new(1, 0, 1, 0)
+		img.Parent = holder
+		local function resolve()
+			local src = nil
+			pcall(function()
+				if getcustomasset and isfile then
+					for _, fn in ipairs({ "kitcet_home.png", "kitcet_home.jpg", "kitcet_home.jpeg" }) do
+						if isfile(fn) then src = getcustomasset(fn) break end
+					end
+				end
+			end)
+			local v = cfg.misc and cfg.misc.kchomeimg
+			if not src and type(v) == "string" and v ~= "" then
+				if string.match(v, "^%d+$") then
+					src = "rbxassetid://" .. v
+				elseif string.find(v, "rbxassetid://", 1, true) or string.find(v, "rbxthumb://", 1, true) then
+					src = v
+				elseif string.match(v, "^https?://") and getcustomasset and writefile then
+					pcall(function()
+						local data = game:HttpGet(v)
+						local ext = string.match(string.lower(v), "%.(jpe?g)") and "jpg" or "png"
+						local fn = "kitcet_home_dl." .. ext
+						writefile(fn, data)
+						src = getcustomasset(fn)
+					end)
+				end
+			end
+			return src or ("rbxthumb://type=AvatarHeadShot&id=" .. localPlayer.UserId .. "&w=150&h=150")
+		end
+		state.kcHomeImageApply = function() pcall(function() img.Image = resolve() end) end
+		task.spawn(state.kcHomeImageApply)
+		task.delay(3, state.kcHomeImageApply) -- cài đặt được nạp sau khi tạo tab Home
+		pcall(function() if Home.Refresh then Home.Refresh() end end)
+	end
 	local uptimeLabel = Home.AddLabel("Uptime: 00:00:00")
 	local serverUptimeLabel = Home.AddLabel(ui.Tr("Server Uptime: ") .. formatTime(workspace.ServerTime.Value))
 	Home.AddHorizontalAlignment()
@@ -74329,6 +74372,16 @@ end
 	end)
 
 	-- KIT_CET: tab Home chỉ để thời gian + thông số farm + Stop Everything; ngôn ngữ chuyển sang tab Config
+	do -- KIT_CET: đổi hình ở tab Home
+		local imgFolder = controls.config.AddFolder("Hình tab Home (KIT_CET)")
+		imgFolder.AddTextBox("Link ảnh hoặc ID ảnh Roblox", function(text)
+			cfg.misc.kchomeimg = text or ""
+			saveConfig()
+			if state.kcHomeImageApply then state.kcHomeImageApply() end
+			ui.Notify("Hình tab Home", (text and text ~= "") and "Đã đổi hình" or "Dùng lại ảnh avatar")
+		end, nil, nil, { Clear = true, Size = 200 })
+		imgFolder.AddLabel("Để trống = ảnh avatar. Hoặc bỏ file kitcet_home.png vào thư mục workspace của executor.")
+	end
 	controls["Vietnamese"] = controls.config.AddFolder("Ngôn ngữ (Language)").AddSwitch("Tiếng Việt (Vietnamese)", function(isVi)
 		ui.SetLanguage(isVi and "vi" or "en")
 	end, "misc", "vietnamese")
