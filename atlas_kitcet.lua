@@ -44993,7 +44993,7 @@ do
 
 		local minigameLayer = gameGui.MinigameLayer
 
-		if buffs.AntChallenge then
+		if buffs.AntChallenge and not (function() local f = getFieldAt(getRootPart().Position) return f and f.Name == "Ant Field" end)() then -- KIT_CET: đang trong Ant Field thì để script đánh, không reset
 			getHumanoid().Health = 0
 			localPlayer.CharacterAdded:Wait()
 			task.wait(1)
@@ -57674,11 +57674,28 @@ end
 
 		doAntChallenge = function()
 			local antChallenge = workspace.Toys["Ant Challenge"]
-			if antChallenge.Busy.Value then
+			-- KIT_CET: báo lý do không vào được Ant Challenge (lên màn hình + F9), tối đa 1 lần/20 giây
+			local function antWhy(msg)
+				local okT, toyText = pcall(secureCall, gameApi.ToysText, localPlayer, antChallenge)
+				local full = msg .. ((okT and type(toyText) == "string" and toyText ~= "") and (" | Game: " .. toyText) or "")
+				warn("[KIT_CET] Ant Challenge: " .. full)
+				if not state.kcAntWhyAt or os.clock() - state.kcAntWhyAt > 20 then
+					state.kcAntWhyAt = os.clock()
+					pcall(ui.Notify, "Ant Challenge", full)
+				end
+			end
+			-- KIT_CET: đang ở trong Ant Challenge (tự bấm E / vào trước đó) thì bỏ qua bước vào, đánh luôn
+			local kcInside = false
+			pcall(function()
+				local f0 = getFieldAt(getRootPart().Position)
+				kcInside = f0 ~= nil and f0.Name == "Ant Field" and (buffs.AntChallenge or antChallenge.Busy.Value) and true or false
+			end)
+			if antChallenge.Busy.Value and not kcInside then
+				antWhy("có người khác đang chơi, chờ lượt sau")
 				return
 			end
 
-			if not inventory:Has({ ["Ant Pass"] = 1 }) then
+			if not kcInside and not inventory:Has({ ["Ant Pass"] = 1 }) then
 				if not (not (cfg.ant.antpass or (state.roboRepair and state.roboRepair.forceAnt)) or not (state.bees >= 20)) then
 					while true do
 						local heartbeat
@@ -57752,9 +57769,11 @@ end
 					end
 				end
 
+				if not kcInside then
 				goTo(antChallenge.Platform.Position, "Ant Challenge")
 				task.wait(cfg.vars.tweenspeed > 20 and 6 or cfg.vars.tweenspeed > 10 and 4 or 2)
 				if antChallenge.Busy.Value then
+					antWhy("có người khác đang chơi, chờ lượt sau")
 					return
 				end
 				secureCall(gameApi.Toys, localPlayer, antChallenge)
@@ -57791,10 +57810,13 @@ end
 				end
 
 				if not antStarted() then
+					antWhy("đã gọi vào + bấm E nhưng không bắt đầu (buff: " .. tostring(buffs.AntChallenge) .. ", cách bục " .. math.floor(distanceTo(antChallenge.Platform.Position, true)) .. ")")
 					logger.warn("Failed to activate Ant Challenge")
 					inventory.time["Ant Pass"] = os.clock()
 					return
 				end
+
+				end -- KIT_CET: hết bước vào (bỏ qua khi đã ở trong)
 
 				local now2 = os.clock()
 				local field = getFieldAt(getRootPart().Position)
@@ -57805,6 +57827,7 @@ end
 				end
 
 				if not field or field.Name ~= "Ant Field" then
+					antWhy("đã bắt đầu nhưng không thấy mình ở Ant Field")
 					logger.warn("Failed to activate Ant Challenge")
 					inventory.time["Ant Pass"] = os.clock()
 					return
@@ -63161,6 +63184,12 @@ do
 
 			if not (not cfg.ant.enabled or not (bees >= 20)) then
 				doAntChallenge()
+			else
+				-- KIT_CET: bạn tự bấm E vào Ant Challenge thì script vẫn đánh hộ
+				local fAnt = getFieldAt(getRootPart().Position)
+				if fAnt and fAnt.Name == "Ant Field" and (buffs.AntChallenge or workspace.Toys["Ant Challenge"].Busy.Value) then
+					doAntChallenge()
+				end
 			end
 
 			if not (not combat.killmondochick or not (bees >= 25)) then
