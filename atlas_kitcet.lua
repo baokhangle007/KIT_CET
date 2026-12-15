@@ -80724,9 +80724,23 @@ Are you sure you want to enable it?]])
 					end
 
 					-- Tin báo qua Discord
+					-- Có đáng vào không: theo Min/Max Level và "Gifted Vicious Only" của acc Main
+					local function wanted(level, gifted)
+						level = tonumber(level)
+						if cfg.combat.giftedvicious and not gifted then return false end
+						if level then
+							local lo, hi = tonumber(cfg.combat.viciousmin) or 1, tonumber(cfg.combat.viciousmax) or 12
+							if level < lo or level > hi then return false end
+						end
+						return true
+					end
+					local function score(d)
+						return (d.gifted and 100 or 0) + (tonumber(d.level) or 0)
+					end
+
 					state.kitcetScoutMsg = function(content)
-						local jobId, level, _, field = string.match(content, "VICSCOUT|([%w%-]+)|(%d*)|(%d)|([^|`]*)")
-						if jobId then joinVicious(jobId, level, field) end
+						local jobId, level, gifted, field = string.match(content, "VICSCOUT|([%w%-]+)|(%d*)|(%d)|([^|`]*)")
+						if jobId and wanted(level, gifted == "1") then joinVicious(jobId, level, field) end
 					end
 
 					-- Tin báo qua file chung (acc phụ chạy Scout trên cùng máy, không cần Discord)
@@ -80771,8 +80785,9 @@ Are you sure you want to enable it?]])
 							if not scout.joining and not (state.viciousHop and state.viciousHop.fighting) then
 								local best = nil
 								for _, d in ipairs(readReports()) do
-									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 then
-										if not best or d.t > best.t then best = d end
+									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 and wanted(d.level, d.gifted) then
+										-- ưu tiên Gifted, rồi level cao
+										if not best or score(d) > score(best) then best = d end
 									end
 								end
 								if best then joinVicious(best.job, best.level, best.field) end
