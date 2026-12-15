@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.6" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v0.7" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -71325,8 +71325,8 @@ do
         self.nextCheck = nil
         if enabled then
             local config = cfg.progression
-            if not config.amuletant and not config.amuletmoon and not config.amuletstar then
-                for _, key in ipairs({"amuletant", "amuletmoon", "amuletstar"}) do
+            if not config.amuletmoon and not config.amuletstar then
+                for _, key in ipairs({"amuletmoon", "amuletstar"}) do
                     config[key] = true
                     if self.switches and self.switches[key] then self.switches[key].Set(true) end
                 end
@@ -71433,7 +71433,7 @@ do
             if self:Ready(toy, data) then return {kind = "Moon", expected = "Moon Amulet", toy = toy, name = name} end
             self.blocker = self.blocker or "Moon: waiting for 100 Moon Charms and generator access."
         end
-        if config.amuletant == true and bees >= 20 and not owned.Ant then
+        if false and config.amuletant == true and bees >= 20 and not owned.Ant then -- KIT_CET: đã bỏ
             local toy = toys:FindFirstChild("Ant Challenge")
             local busy = toy and toy:FindFirstChild("Busy")
             if (not busy or not busy.Value) and self:Ready(toy, data) then
@@ -71441,7 +71441,7 @@ do
             end
             self.blocker = self.blocker or "Ant: waiting for an Ant Pass and a free challenge."
         end
-        if config.amuletant == true and bees < 20 and not owned.Ant then self.blocker = self.blocker or "Ant: unlocks at 20 bees." end
+        if false and config.amuletant == true and bees < 20 and not owned.Ant then self.blocker = self.blocker or "Ant: unlocks at 20 bees." end
     end
 
     function progression:TryAccept()
@@ -71453,7 +71453,7 @@ do
             local pop0 = sg0 and sg0:FindFirstChild("RewardsPopUp")
             local t0 = pop0 and pop0.Visible and pop0:FindFirstChild("AmuletFrame") and pop0.AmuletFrame:FindFirstChild("Title")
             local owned0 = (gameApi:Cache() or {}).Amulets or {}
-            if t0 and cfg.progression.amuletant == true and not owned0.Ant and string.find(t0.Text, "Ant Amulet", 1, true) then
+            if t0 and false and not owned0.Ant and string.find(t0.Text, "Ant Amulet", 1, true) then
                 pending = { kind = "Ant", expected = "Ant Amulet", started = os.time() }
                 self:Ledger().pending = pending
             elseif t0 and cfg.progression.amuletmoon == true and not owned0.Moon and string.find(t0.Text, "Moon Amulet", 1, true) then
@@ -73622,7 +73622,6 @@ do
     if changed then saveConfig() end
    end
    syncSwitch("Amulet Progression", true, cfg.progression, "amuletprogression")
-   syncSwitch("Get Ant Amulet at 20 Bees", true, cfg.progression, "amuletant")
    syncSwitch("Get First Moon Amulet", true, cfg.progression, "amuletmoon")
    hp:ConfigureBlueAntAmulet()
   end
@@ -76829,7 +76828,7 @@ do
         Tooltip = "Runs independently of gear progression. Enabling with no types selected selects Ant, Moon, and Star. All options start off in a new config.",
     })
     local function changed() progression.nextCheck = nil end
-    progression.switches.amuletant = folder.AddSwitch("Get Ant Amulet at 20 Bees", changed, "progression", "amuletant")
+    cfg.progression.amuletant = false -- KIT_CET: đã bỏ "Get Ant Amulet at 20 Bees"
     progression.switches.amuletmoon = folder.AddSwitch("Get First Moon Amulet", changed, "progression", "amuletmoon")
     progression.switches.amuletstar = folder.AddSwitch("Upgrade Star Amulet Once Per Tier", changed, "progression", "amuletstar", {
         Tooltip = "Checks your equipped tier and generator requirements. Generates each new tier once and accepts the replacement. History is saved per account across configurations.",
