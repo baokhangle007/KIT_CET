@@ -47797,12 +47797,12 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 													nearestOverlap = { d = distance, v = item }
 												end
 											end
+											-- KIT_CET: so sánh đặt đúng chỗ (trước đây dùng biến sai tên nên không bao giờ chạy)
+											if nearestNew and nearestOverlap and nearestNew.d < nearestOverlap.d then
+												items = group
+											end
 										end
 									else
-										items = group
-									end
-
-									if not (not nearestnew or not nearestoverlap or not (nearestnew.d < nearestoverlap.d)) then
 										items = group
 									end
 								end
@@ -56105,7 +56105,7 @@ end
 			for i = 1, 4 do
 				succeeded = succeeded or pcall(function()
 					if label == "Bubble Mask" then
-						goTo(locations.BlueHQ, tool)
+						goTo(locations.BlueHQ, label)
 					elseif label == "Diamond Mask" then
 						goTo(locations.DiamondMaskShop, label)
 					elseif label == "Fire Mask" then
@@ -60999,7 +60999,7 @@ local function destroyTotems()
 						if field.Name ~= "Mountain Top Field" or not tracked.mondo then
 							farmStep({ skipoverlap = true })
 						else
-							handleMondoChick(true)
+							if state.kcKillMondo then state.kcKillMondo(true) else farmStep({ skipoverlap = true }) end -- KIT_CET: hàm cũ không tồn tại
 						end
 					elseif shouldConvert() then
 						convertHoney()
@@ -62154,7 +62154,8 @@ do
 		end
 	end
 
-	local function killMondo(v126, v127)
+	local killMondo
+	killMondo = function(v126, v127)
 		local mondo = tracked.mondo
 		if mondo and state.mondoTimedOut == mondo then
 			return
@@ -62355,6 +62356,7 @@ do
 			end
 		end
 	end
+	state.kcKillMondo = killMondo -- KIT_CET
 
 	local function killStumpSnail(v127)
 		if not ((not cfg.puffshrooms.enabled or not findPuffshroom()) and (not cfg.sprouts.enabled or not findSprout()) and not mobCooldown(monsterSpawners.StumpSnail)) then
@@ -67525,7 +67527,7 @@ do
 									end
 								end
 
-								if not (not name or not (name == "BasicShop" or not ((name ~= "ProShop" or not (state.bees >= 10)) and (name ~= "Mountaintop" or not (state.bees >= 25)) and (name ~= "Petal Shop" or not (state.bees >= 35)) and (name ~= "BlueHQ" or not state.bluehq) and (name ~= "RedHQ" or not state.redhq) and (name ~= "GummyBearShop" or not gummylair)))) then
+								if not (not name or not (name == "BasicShop" or not ((name ~= "ProShop" or not (state.bees >= 10)) and (name ~= "Mountaintop" or not (state.bees >= 25)) and (name ~= "Petal Shop" or not (state.bees >= 35)) and (name ~= "BlueHQ" or not state.bluehq) and (name ~= "RedHQ" or not state.redhq) and (name ~= "GummyBearShop" or not (function() local c = gameApi:Cache() return type(c) == "table" and c.Badges and c.Badges.Goo end)())))) then
 									questData:Status("Auto Quest: Equipping", autoquest.oldtool, "(Last Tool)")
 									local ok = nil
 
