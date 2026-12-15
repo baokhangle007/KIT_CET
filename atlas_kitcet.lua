@@ -76744,6 +76744,32 @@ end
 				end)
 
 				rebuild()
+				-- Cho Discord điều khiển hàng chờ
+				state.kcBlenderApi = {
+					find = function(name)
+						name = string.lower(tostring(name or ""))
+						for _, d in ipairs(displayList) do if string.lower(d) == name then return displayToKey[d] end end
+						for _, d in ipairs(displayList) do if string.find(string.lower(d), name, 1, true) then return displayToKey[d] end end
+						return nil
+					end,
+					add = function(key, count)
+						table.insert(q.list, { item = key, count = math.max(1, math.floor(count or 1)), done = 0, skip = false })
+						saveConfig(); pcall(rebuild)
+					end,
+					clear = function() table.clear(q.list); saveConfig(); pcall(rebuild) end,
+					text = function()
+						local lines = { "🧪 Hàng chờ Blender: " .. (q.enabled and "BẬT" or "TẮT") .. (bq.status ~= "" and (" · " .. bq.status) or "") }
+						for i, e in ipairs(q.list) do
+							table.insert(lines, i .. ". " .. pretty(e.item) .. " " .. (e.done or 0) .. "/" .. e.count .. (e.skip and " (bỏ qua)" or isDone(e) and " ✓" or ""))
+						end
+						if #q.list == 0 then table.insert(lines, "(trống)") end
+						return table.concat(lines, "\n")
+					end,
+					setEnabled = function(v)
+						local c = _G.KitcetCtl and _G.KitcetCtl["auto blender queue"]
+						if c and c.api then pcall(c.api.Set, v) else q.enabled = v; saveConfig() end
+					end,
+				}
 				-- Cập nhật tiến độ + trạng thái mỗi 2 giây
 				task.spawn(function()
 					while not state.stop do
@@ -79882,6 +79908,7 @@ Are you sure you want to enable it?]])
 						"`!sprout scout|main|off` – Sprout Scout: alt dò Sprout, main vào farm",
 						"`!baocao` – gửi báo cáo Hop ngay | `!vichop on|off` / `!sprouthop on|off` – Hop 1 acc",
 						"`!server` – xem server + link vào | `!join <JobId>` – vào đúng server đó",
+						"`!blender [list|add <món> <số>|clear|on|off]` – hàng chờ Blender",
 						"`!errors` – xem 10 lỗi gần nhất của script",
 						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
 						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
@@ -80209,6 +80236,27 @@ Are you sure you want to enable it?]])
 							if entry then return dcSend(dcTypeInto(entry, table.concat(args, " ", i + 1))) end
 						end
 						dcSend("Không tìm thấy ô nhập đó, gõ `!list <từ khoá>` để tìm")
+					end
+
+					dcCommands.blender = function(args)
+						local api = state.kcBlenderApi
+						if not api then return dcSend("Chưa có Hàng chờ Blender") end
+						local sub = string.lower(args[1] or "list")
+						if sub == "add" then
+							local count = tonumber(args[#args])
+							local last = count and #args - 1 or #args
+							local name = table.concat(args, " ", 2, last)
+							local key = api.find(name)
+							if not key then return dcSend("Không có món `" .. name .. "` (vd `!blender add red extract 5`)") end
+							api.add(key, count or 1)
+							dcSend("➕ Đã thêm " .. key .. " x" .. (count or 1) .. "\n" .. api.text())
+						elseif sub == "clear" then
+							api.clear(); dcSend("🗑️ Đã xoá hết hàng chờ")
+						elseif sub == "on" or sub == "off" then
+							api.setEnabled(sub == "on"); dcSend("🧪 Auto Blender Queue: " .. string.upper(sub))
+						else
+							dcSend(api.text())
+						end
 					end
 
 					dcCommands.server = function()
