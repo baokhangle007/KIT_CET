@@ -70087,9 +70087,12 @@ end
 
 					if amount <= localPlayer.CoreStats.Honey.Value then
 						logger.log("Purchasing hive slot")
+						-- KIT_CET: đặt giờ thử lại TRƯỚC, lỡ có lỗi giữa chừng thì không lặp liên tục làm nhân vật đứng im
+						progression.nextSlotTry = os.clock() + 90
 						gameApi:CacheUpdate()
 
-						local freshAmount = secureCall(gameApi.ItemPackages.GetCost, slotPackage, gameApi:Cache()).Amount
+						local fc = secureCall(gameApi.ItemPackages.GetCost, slotPackage, gameApi:Cache())
+						local freshAmount = (type(fc) == "table" and (fc.Amount or (fc[1] and fc[1].Amount))) or amount
 
 						if freshAmount > localPlayer.CoreStats.Honey.Value then
 							progression.nextSlotTry = os.clock() + 180
@@ -70122,7 +70125,10 @@ end
 									break
 								end
 
-								goTo(destination, "Mountaintop Shop")
+								local okGo, errGo = pcall(goTo, destination, "Mountaintop Shop")
+								if not okGo then
+									logger.warn("Hive slot: không tới được shop (" .. tostring(errGo) .. "), vẫn thử mua tại chỗ")
+								end
 
 								local arriveDeadline = os.clock() + 6
 
@@ -70148,6 +70154,7 @@ end
 								progression.slotShape = progression.slotShape or 0
 								local shape = shapes[((progression.slotShape + attempt - 1) % #shapes) + 1]
 								local cpOk, cp = pcall(secureCall, gameApi.ItemPackages.CanPurchase, shape, gameApi:Cache())
+								if cpOk and cp == false then logger.log("Hive slot: game báo chưa mua được kiểu gói này") end
 
 								logger.log("Hive slot try", attempt, "Type", tostring(shape.Type), "CanPurchase", cpOk and tostring(cp) or "error", "distance", math.floor(distanceTo(destination)))
 								bought = progression:Purchase(shape)
