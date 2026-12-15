@@ -219,7 +219,7 @@ local cfg = {
   giftedselection={},ungiftedselection={},priorityselection={},viciousmin=1,viciousmax=12,stopviciousafterbuy=true,
   buytreats=false,buyjelly=false,buyjellyamount=100,buyjellymax=false,
   targetbuild="Custom",autoplaybook=false,
-  pbpurchase=true,pbquests=true,pbcombat=true,pbtoys=true,pbhive=true,pbplanters=true,pbfarming=true,
+  pbpurchase=true,pbquests=true,pbcombat=true,pbtoys=true,pbhive=true,pbplanters=true,pbfarming=false,
  },
 	vars = {
 		antislide = true,
@@ -76224,7 +76224,8 @@ do
         pb:EvaluateAsync(true)
     end, "progression", "pbhive")
     pbFolder.AddSwitch("Auto Blue Planters", function() pb:EvaluateAsync(true) end, "progression", "pbplanters")
-    pbFolder.AddSwitch("Auto Blue Farming & Convert", function() pb:EvaluateAsync(true) end, "progression", "pbfarming")
+    if not cfg.progression.pbfarmoffv1 then cfg.progression.pbfarming = false; cfg.progression.pbfarmoffv1 = true; pcall(saveConfig) end -- KIT_CET: tắt 1 lần
+    pbFolder.AddSwitch("Auto Blue Farming & Convert", function() pb:EvaluateAsync(true) end, "progression", "pbfarming", { Tooltip = "Bật: Playbook tự chỉnh field, mẫu đi, anti lag, mặt nạ... theo build Blue (ghi đè cài đặt của bạn)." })
     ui.OnLanguageChange(function()
         pb:RenderStatus()
     end)
