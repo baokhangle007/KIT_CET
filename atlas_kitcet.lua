@@ -79675,11 +79675,6 @@ Are you sure you want to enable it?]])
 
 				local maxLagFn
 				antiLagFolder.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
-				do -- KIT_CET: nút giảm lag ở tab Home cho dễ thấy
-					local homeLag = controls.home.AddFolder("Giảm Lag (KIT_CET)", true)
-					homeLag.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
-					homeLag.AddLabel("Chỉnh chi tiết: tab Debug > mục Anti Lag")
-				end
 				maxLagFn = function()
 					local function findCtl(name)
 						if controls[name] and controls[name].Set then return controls[name] end
