@@ -74288,6 +74288,17 @@ end
 					end)
 				end
 			end
+			if not src and getcustomasset and writefile and isfile then
+				-- hình mặc định của KIT_CET (tải 1 lần từ GitHub rồi lưu trên máy)
+				pcall(function()
+					local fn = "kitcet_home_default.png"
+					if not isfile(fn) then
+						local data = game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png")
+						if type(data) == "string" and string.sub(data, 2, 4) == "PNG" then writefile(fn, data) end
+					end
+					if isfile(fn) then src = getcustomasset(fn) end
+				end)
+			end
 			return src or ("rbxthumb://type=AvatarHeadShot&id=" .. localPlayer.UserId .. "&w=150&h=150")
 		end
 		state.kcHomeImageApply = function() pcall(function() img.Image = resolve() end) end
@@ -74378,9 +74389,9 @@ end
 			cfg.misc.kchomeimg = text or ""
 			saveConfig()
 			if state.kcHomeImageApply then state.kcHomeImageApply() end
-			ui.Notify("Hình tab Home", (text and text ~= "") and "Đã đổi hình" or "Dùng lại ảnh avatar")
+			ui.Notify("Hình tab Home", (text and text ~= "") and "Đã đổi hình" or "Dùng lại hình mặc định")
 		end, nil, nil, { Clear = true, Size = 200 })
-		imgFolder.AddLabel("Để trống = ảnh avatar. Hoặc bỏ file kitcet_home.png vào thư mục workspace của executor.")
+		imgFolder.AddLabel("Để trống = hình mặc định KIT_CET. Hoặc bỏ file kitcet_home.png vào thư mục workspace của executor.")
 	end
 	controls["Vietnamese"] = controls.config.AddFolder("Ngôn ngữ (Language)").AddSwitch("Tiếng Việt (Vietnamese)", function(isVi)
 		ui.SetLanguage(isVi and "vi" or "en")
