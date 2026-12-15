@@ -6906,6 +6906,7 @@ end))
 	controls.qol.SetVisible(false)
 	controls.rbcboosts.SetVisible(false)
 	controls.dev.SetVisible(false)
+	controls.beesmastab.SetVisible(false) -- KIT_CET: ẩn tab Beesmas
 	-- KIT_CET: hiện tab Progression (bản gốc ẩn đi)
 
 	-- ===== KIT_CET: tab Beesmas gom mọi thứ Beesmas =====
