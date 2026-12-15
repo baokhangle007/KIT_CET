@@ -79540,7 +79540,7 @@ Are you sure you want to enable it?]])
 					end))
 					superLagApplyFocus()
 
-					ui.Notify("Super Anti Lag", "Đã bật giảm lag + RAM tối đa.\nVẫn thấy game (đồ hoạ thấp, vật ở xa bị ẩn).\nRời cửa sổ Roblox thì tự tắt hình + hạ FPS.")
+					ui.Notify("Giảm Lag tối đa", "Đã bật giảm lag + RAM tối đa.\nVẫn thấy game (đồ hoạ thấp, vật ở xa bị ẩn).\nRời cửa sổ Roblox thì tự tắt hình + hạ FPS.")
 				end
 
 				local function superLagDisable()
@@ -79558,10 +79558,10 @@ Are you sure you want to enable it?]])
 					end
 					if setfpscap then pcall(setfpscap, superLag.oldfps or 60) end
 					pcall(function() RunService:Set3dRenderingEnabled(not cfg.antilag.norender) end)
-					ui.Notify("Super Anti Lag", "Đã tắt. Những thứ đã xoá sẽ quay lại khi rejoin.")
+					ui.Notify("Giảm Lag tối đa", "Đã tắt. Những thứ đã xoá sẽ quay lại khi rejoin.")
 				end
 
-				controls["Super Anti Lag"] = antiLagFolder.AddSwitch("Super Anti Lag", function(enabled)
+				controls["Super Anti Lag"] = antiLagFolder.AddSwitch("Giảm Lag tối đa", function(enabled)
 					if enabled then
 						task.spawn(superLagEnable)
 					else
@@ -79577,14 +79577,14 @@ Are you sure you want to enable it?]])
 				controls["Super Lag View Distance"] = antiLagFolder.AddSlider("Giới hạn thu phóng màn hình", nil, 50, 1000, "antilag", "superview", { Left = true })
 				pcall(controls["Super Lag View Distance"].Set, tonumber(cfg.antilag.superview) or 350)
 
-				controls["Super Remove Flowers"] = antiLagFolder.AddSwitch("Super Remove Flowers", function(enabled)
+				controls["Super Remove Flowers"] = antiLagFolder.AddSwitch("Xoá hoa (giảm RAM)", function(enabled)
 					if enabled and superLag.on then
 						superLagFlowers()
 					end
 				end, "antilag", "superflowers", { Tooltip = "Xoá hoa để giảm RAM rất nhiều.\nTự bỏ qua nếu bạn bật farm lá, Flower Health Routing hoặc quest kiến.\nTắt cái này nếu muốn nhìn thấy hoa (cần rejoin để hoa hiện lại)." })
 
 				-- ===== KIT_CET: thêm cho Super Anti Lag =====
-				antiLagFolder.AddSwitch("Super Ultra (đồ hoạ thấp nhất)", function(enabled)
+				antiLagFolder.AddSwitch("Ultra (đồ hoạ thấp nhất)", function(enabled)
 					if enabled and superLag.on then
 						-- áp ngay lên map hiện tại (quét từng đợt cho đỡ đơ)
 						task.spawn(function()
@@ -79597,10 +79597,10 @@ Are you sure you want to enable it?]])
 							end
 						end)
 					elseif not enabled and superLag.on then
-						ui.Notify("Super Ultra", "Đã tắt. Vật liệu/hình dán đã đổi sẽ trở lại khi rejoin.")
+						ui.Notify("Ultra", "Đã tắt. Vật liệu/hình dán đã đổi sẽ trở lại khi rejoin.")
 					end
 				end, "antilag", "superultra", { Tooltip = "Cần bật Super Anti Lag. Thêm:\n- mọi vật thành nhựa trơn, xoá hình dán (giữ token, hoa, tổ mình)\n- tắt bóng toàn cảnh, ánh sáng kiểu cũ nhẹ nhất\n- nước phẳng, không sóng không phản chiếu\nMap trông đơn giản như khối màu nhưng farm vẫn chạy bình thường." })
-				antiLagFolder.AddSwitch("Super tắt âm thanh", function(enabled)
+				antiLagFolder.AddSwitch("Tắt âm thanh", function(enabled)
 					if not superLag.on then return end
 					if enabled then
 						for _, root in ipairs({ workspace, game:GetService("SoundService"), localPlayer:FindFirstChild("PlayerGui") }) do
@@ -79614,7 +79614,7 @@ Are you sure you want to enable it?]])
 					end
 				end, "antilag", "supermute", { Tooltip = "Tắt tiếng mọi âm thanh trong game khi bật Super (đỡ tốn CPU).\nTắt Super là âm thanh trở lại." })
 				antiLagFolder.AddSlider("FPS khi rời cửa sổ Roblox", function() superLagApplyFocus() end, 3, 30, "antilag", "superbgfps", { Left = true })
-				antiLagFolder.AddSlider("Tự bật Super khi RAM quá (MB, 0 = tắt)", nil, 0, 6000, "antilag", "superautoram", { Left = true })
+				antiLagFolder.AddSlider("Tự bật khi RAM quá (MB, 0 = tắt)", nil, 0, 6000, "antilag", "superautoram", { Left = true })
 
 				-- Đo FPS / RAM / ping để thấy hiệu quả
 				local perfLabel = antiLagFolder.AddLabel("FPS: – | RAM: – | Ping: –")
