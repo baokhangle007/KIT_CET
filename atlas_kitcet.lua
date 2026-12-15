@@ -79763,6 +79763,13 @@ Are you sure you want to enable it?]])
 						end
 					end
 
+					-- Gửi embed (báo cáo có khung) qua bot
+					state.kitcetDcEmbed = function(embed)
+						local channel = tostring(cfg.discordctl.channel or "")
+						if not cfg.discordctl.enabled or channel == "" then return false end
+						return dcRequest("POST", "/channels/" .. channel .. "/messages", { embeds = { embed }, allowed_mentions = { parse = {} } }) ~= nil
+					end
+
 					-- So sánh ID Discord (số rất lớn dạng chuỗi)
 					local function snowLess(a, b)
 						a, b = tostring(a), tostring(b)
@@ -79852,6 +79859,7 @@ Are you sure you want to enable it?]])
 						"`!prog on|off` – bật/tắt Tự động Tiến trình",
 						"`!rbc [on|off]` – xem round/thống kê RBC hoặc bật/tắt Auto RBC",
 						"`!sprout scout|main|off` – Sprout Scout: alt dò Sprout, main vào farm",
+						"`!hop` – gửi báo cáo Hop (Vicious/Sprout/loot) ngay",
 						"`!errors` – xem 10 lỗi gần nhất của script",
 						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
 						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
@@ -80167,6 +80175,11 @@ Are you sure you want to enable it?]])
 							if entry then return dcSend(dcTypeInto(entry, table.concat(args, " ", i + 1))) end
 						end
 						dcSend("Không tìm thấy ô nhập đó, gõ `!list <từ khoá>` để tìm")
+					end
+
+					dcCommands.hop = function()
+						if not state.kcHopReportSend then return dcSend("Chưa có báo cáo Hop") end
+						if not state.kcHopReportSend() then dcSend("Chưa gửi được báo cáo Hop") end
 					end
 
 					dcCommands.sprout = function(args)
@@ -80972,6 +80985,180 @@ Are you sure you want to enable it?]])
 						task.delay(3, function() state.kitcetSproutSetRole(ss.role) end)
 					end
 				end kitcetSproutScoutInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
+				do local function kitcetHopReportInit()
+				-- ===== KIT_CET: Báo cáo Hop mỗi giờ (Vicious Hop / Sprout Hop) kiểu embed =====
+				-- Mỗi lần nhảy server script chạy lại từ đầu, nên số liệu cả phiên lưu trong file trên máy.
+					if type(cfg.kchop) ~= "table" then cfg.kchop = {} end
+					local opt = cfg.kchop
+					if opt.enabled == nil then opt.enabled = true end
+					if opt.interval == nil then opt.interval = 60 end
+					local FILE = "kitcet_hopreport_" .. localPlayer.UserId .. ".json"
+					local RARITIES = { "Epic+", "Gummy", "Moon", "Rare", "Basic" }
+
+					local function now() return os.time() end
+					local function items()
+						local t = {}
+						pcall(function()
+							for k, v in pairs(gameApi:Cache("Eggs") or {}) do
+								if type(v) == "number" then t[k] = v end
+							end
+						end)
+						return t
+					end
+					local function pretty(key) return (string.gsub(tostring(key), "(%l)(%u)", "%1 %2")) end
+
+					local function newSession()
+						local inv = items()
+						return { start = now(), lastReport = now(), seen = now(), base = inv, last = inv,
+							vicious = 0, windy = 0, boss = 0, sprouts = {}, lastStinger = inv.Stinger or 0 }
+					end
+					local rep = nil
+					pcall(function()
+						if isfile and isfile(FILE) then rep = HttpService:JSONDecode(readfile(FILE)) end
+					end)
+					-- Phiên mới nếu chưa có hoặc đã nghỉ quá 3 tiếng
+					if type(rep) ~= "table" or type(rep.seen) ~= "number" or now() - rep.seen > 3 * 3600 then
+						rep = newSession()
+					end
+					rep.sprouts = rep.sprouts or {}
+					local function save()
+						rep.seen = now()
+						pcall(function() if writefile then writefile(FILE, HttpService:JSONEncode(rep)) end end)
+					end
+
+					local function hopActive()
+						return cfg.combat.vicioushop or cfg.sprouts.hop
+							or (cfg.vicscout and cfg.vicscout.role == "Main")
+							or (cfg.sproutscout and cfg.sproutscout.role == "Main")
+					end
+
+					-- Đếm theo thay đổi của bảng thống kê (bảng này về 0 mỗi lần script chạy lại)
+					local lastStats = { vicious = 0, windy = 0, boss = 0 }
+					local function pullStats()
+						local s = discord and discord.stats or {}
+						local cur = { vicious = s["Total Vicious Kills"] or 0, windy = s["Total Windy Kills"] or 0, boss = s["Total Boss Kills"] or 0 }
+						for k, v in pairs(cur) do
+							local d = v - (lastStats[k] or 0)
+							if d > 0 then rep[k] = (rep[k] or 0) + d end
+							lastStats[k] = v
+						end
+					end
+
+					-- Sprout biến mất khi mình đứng gần = đã farm xong
+					local function sproutType(part)
+						local name = part.BrickColor.Name
+						return name == "Sage green" and "Basic" or name == "Light grey metallic" and "Rare" or name == "Medium blue" and "Moon" or name == "Alder" and "Gummy" or "Epic+"
+					end
+					pcall(function()
+						connections:Add("kitcet_hopreport_sprout", workspace.Sprouts.ChildRemoved:Connect(function(s)
+							if s.Name ~= "Sprout" or not s:IsA("BasePart") then return end
+							local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+							if root and (root.Position - s.Position).Magnitude < 90 then
+								local t = sproutType(s)
+								rep.sprouts[t] = (rep.sprouts[t] or 0) + 1
+								save()
+							end
+						end))
+					end)
+
+					local function buildEmbed()
+						pullStats()
+						local inv = items()
+						local function fmtN(n)
+							n = math.floor(tonumber(n) or 0)
+							local s = tostring(math.abs(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+							s = string.gsub(s, "^,", "")
+							return (n < 0 and "-" or "") .. s
+						end
+						-- Sprout
+						local total, parts = 0, {}
+						for _, r in ipairs(RARITIES) do
+							local n = rep.sprouts[r] or 0
+							if n > 0 then total += n; table.insert(parts, n .. " " .. r) end
+						end
+						-- Loot: món tăng trong phiên
+						local names = {}
+						for k, v in pairs(inv) do
+							if v > (rep.base[k] or 0) or v ~= (rep.last[k] or v) then table.insert(names, k) end
+						end
+						table.sort(names, function(a, b) return pretty(a) < pretty(b) end)
+						local lines = {}
+						for _, k in ipairs(names) do
+							local d = inv[k] - (rep.last[k] or rep.base[k] or 0)
+							table.insert(lines, pretty(k) .. " × **" .. fmtN(inv[k]) .. "**" .. (d ~= 0 and (" (" .. (d > 0 and "+" or "") .. fmtN(d) .. ")") or ""))
+						end
+						local stingerGain = (inv.Stinger or 0) - (rep.base.Stinger or 0)
+						local desc = "**" .. localPlayer.Name .. "** · Farm từ <t:" .. rep.start .. ":t>"
+						local loot = #lines > 0 and table.concat(lines, "\n") or "Chưa có gì mới"
+						if #loot > 3000 then loot = string.sub(loot, 1, 3000) .. "\n…" end
+						return {
+							title = "📊 Báo cáo Hop mỗi giờ",
+							description = desc,
+							color = 0xCC7A1F,
+							fields = {
+								{ name = "🐝 Vicious Bee kills", value = fmtN(rep.vicious or 0) .. " · " .. (stingerGain >= 0 and "+" or "") .. fmtN(stingerGain) .. " stingers", inline = true },
+								{ name = "🌪️ Windy Bee gặp", value = fmtN(rep.windy or 0), inline = true },
+								{ name = "👑 Boss kills", value = fmtN(rep.boss or 0), inline = true },
+								{ name = "🌱 Sprout đã farm", value = "**" .. total .. "**" .. (#parts > 0 and (" (" .. table.concat(parts, ", ") .. ")") or "") },
+								{ name = "🎁 Loot", value = loot },
+							},
+							footer = { text = "KIT_CET • Tổng cả phiên • (+) tăng thêm từ lần báo trước" },
+							timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+						}, inv
+					end
+
+					local function send(force)
+						local embed, inv = buildEmbed()
+						local ok = false
+						if cfg.webhook and cfg.webhook.url and cfg.webhook.url ~= "" then
+							ok = httprequest({
+								Method = "POST", Url = cfg.webhook.url,
+								Headers = { ["Content-Type"] = "application/json" },
+								Body = HttpService:JSONEncode({ username = "KIT_CET", embeds = { embed } }),
+							}, "Báo cáo Hop: gửi webhook lỗi") ~= nil
+						end
+						if not ok and state.kitcetDcEmbed then ok = state.kitcetDcEmbed(embed) end
+						if not ok and force then
+							pcall(ui.Notify, "Báo cáo Hop", "Chưa gửi được: nhập Webhook URL (tab Webhook) hoặc bật Discord Control")
+						end
+						rep.last = inv
+						rep.lastReport = now()
+						save()
+						return ok
+					end
+					state.kcHopReportSend = function() return send(true) end
+
+					-- Vòng lặp: cập nhật số liệu + gửi định kỳ
+					task.spawn(function()
+						while not state.stop do
+							task.wait(30)
+							pcall(function()
+								pullStats()
+								save()
+								local every = math.max(5, tonumber(opt.interval) or 60) * 60
+								if opt.enabled and hopActive() and now() - (rep.lastReport or 0) >= every then
+									send(false)
+								end
+							end)
+						end
+					end)
+
+					local folder = controls.webhook.AddFolder("Báo cáo Hop (KIT_CET)", true)
+					folder.AddSwitch("Báo cáo Hop mỗi giờ", nil, "kchop", "enabled", { Tooltip = "Khi bật Vicious Hop / Sprout Hop (hoặc vai trò Main): gửi báo cáo kiểu embed\nVicious kill, Sprout đã farm theo loại, loot cả phiên (+ tăng thêm).\nGửi qua Webhook URL; không có thì qua bot Discord Control." })
+					folder.AddSlider("Báo cáo mỗi (phút)", nil, 15, 180, "kchop", "interval", { Left = true })
+					folder.AddButton("Gửi báo cáo ngay", function() task.spawn(send, true) end)
+					folder.AddButton("Bắt đầu phiên mới", function()
+						rep = newSession()
+						lastStats = { vicious = 0, windy = 0, boss = 0 }
+						pcall(function()
+							local s = discord.stats
+							lastStats = { vicious = s["Total Vicious Kills"] or 0, windy = s["Total Windy Kills"] or 0, boss = s["Total Boss Kills"] or 0 }
+						end)
+						save()
+						pcall(ui.Notify, "Báo cáo Hop", "Đã bắt đầu phiên mới")
+					end)
+				end kitcetHopReportInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
