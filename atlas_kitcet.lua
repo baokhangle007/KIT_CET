@@ -7644,6 +7644,7 @@ end))
 
 		if cfg.misc.autorejoin2 then
 			task.wait(3)
+			pcall(_G.KitcetQueueSelf) -- KIT_CET: vào lại thì tự chạy lại script, không cần autoexec
 			TeleportService:TeleportCancel()
 			TeleportService:Teleport(game.PlaceId, localPlayer)
 		end
@@ -78355,7 +78356,7 @@ end
 public server.
 Are you sure you want to enable it?]])
 					end
-				end, "misc", "autorejoin2", { Tooltip = "You need to have atlas in your\nautoexec folder" })
+				end, "misc", "autorejoin2", { Tooltip = "Bị kick / mất kết nối thì tự vào lại.\nKIT_CET tự chạy lại sau khi vào (nếu bật \"Tự chạy lại sau khi nhảy\" ở tab Hop),\nkhông cần autoexec." })
 
 				Debug.Toggle(true)
 
@@ -79850,6 +79851,8 @@ Are you sure you want to enable it?]])
 						table.insert(lines, "🚜 Autofarm: " .. (cfg.autofarm.enabled and "BẬT" or "TẮT") .. " | Field: " .. tostring(cfg.autofarm.field1))
 						table.insert(lines, "🧹 Anti Lag: " .. (cfg.antilag.main and "BẬT" or "TẮT") .. " | Super: " .. (cfg.antilag.super and "BẬT" or "TẮT"))
 						if state.kcPerfText then table.insert(lines, "⚙️ " .. state.kcPerfText()) end
+						table.insert(lines, "🔁 Hop: Vicious " .. (cfg.combat.vicioushop and "BẬT" or "TẮT") .. " | Sprout " .. (cfg.sprouts.hop and "BẬT" or "TẮT")
+							.. " | Vic Scout " .. tostring(cfg.vicscout and cfg.vicscout.role or "Off") .. " | Sprout Scout " .. tostring(cfg.sproutscout and cfg.sproutscout.role or "Off"))
 						table.insert(lines, "📈 Tiến trình: " .. (cfg.toys.prog and "BẬT" or "TẮT") .. " | Bee: " .. tostring(state.bees or "?") .. " | Món tiếp: " .. tostring(state.legacyNextItem or "?"))
 						if state.kitcetErrors and #state.kitcetErrors > 0 then
 							table.insert(lines, "⚠️ Lỗi đã ghi: " .. #state.kitcetErrors .. " (gõ `!errors` để xem)")
@@ -79870,7 +79873,7 @@ Are you sure you want to enable it?]])
 						"`!prog on|off` – bật/tắt Tự động Tiến trình",
 						"`!rbc [on|off]` – xem round/thống kê RBC hoặc bật/tắt Auto RBC",
 						"`!sprout scout|main|off` – Sprout Scout: alt dò Sprout, main vào farm",
-						"`!hop` – gửi báo cáo Hop (Vicious/Sprout/loot) ngay",
+						"`!baocao` – gửi báo cáo Hop ngay | `!vichop on|off` / `!sprouthop on|off` – Hop 1 acc",
 						"`!errors` – xem 10 lỗi gần nhất của script",
 						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
 						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
@@ -80188,9 +80191,21 @@ Are you sure you want to enable it?]])
 						dcSend("Không tìm thấy ô nhập đó, gõ `!list <từ khoá>` để tìm")
 					end
 
-					dcCommands.hop = function()
+					-- báo cáo Hop (không dùng tên "hop": "!hop" là lệnh đổi server có sẵn)
+					dcCommands.baocao = function()
 						if not state.kcHopReportSend then return dcSend("Chưa có báo cáo Hop") end
 						if not state.kcHopReportSend() then dcSend("Chưa gửi được báo cáo Hop") end
+					end
+					dcCommands.hopreport = dcCommands.baocao
+					dcCommands.vichop = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!vichop on` hoặc `!vichop off`") end
+						dcSend(dcSetSwitch("Vicious Server Hop", v))
+					end
+					dcCommands.sprouthop = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!sprouthop on` hoặc `!sprouthop off`") end
+						dcSend(dcSetSwitch("Sprout Server Hop", v))
 					end
 
 					dcCommands.sprout = function(args)
