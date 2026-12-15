@@ -80625,10 +80625,23 @@ Are you sure you want to enable it?]])
 					-- Báo khi repo GitHub có bản mới hơn bản đang chạy
 					local API = "https://api.github.com/repos/baokhangle007/KIT_CET/commits?path=atlas_kitcet.lua&per_page=1"
 					local updLabel = folder.AddLabel("Phiên bản: đang kiểm tra...")
+					-- Dùng chung kết quả cho mọi acc trên máy, 10 phút mới hỏi GitHub 1 lần
+					-- (GitHub chỉ cho 60 lần/giờ; acc Scout nhảy server liên tục sẽ hết lượt)
+					local SHA_FILE = "kitcet_sha.json"
 					local function latestSha()
+						local cached = nil
+						pcall(function()
+							if isfile and isfile(SHA_FILE) then
+								local d = HttpService:JSONDecode(readfile(SHA_FILE))
+								if type(d) == "table" and d.sha and os.time() - (tonumber(d.t) or 0) < 600 then cached = d.sha end
+							end
+						end)
+						if cached then return cached end
 						local ok, body = pcall(game.HttpGet, game, API)
 						if not ok or type(body) ~= "string" then return nil end
-						return string.match(body, '"sha"%s*:%s*"(%x+)"')
+						local sha = string.match(body, '"sha"%s*:%s*"(%x+)"')
+						if sha then pcall(function() if writefile then writefile(SHA_FILE, HttpService:JSONEncode({ sha = sha, t = os.time() })) end end) end
+						return sha
 					end
 					if type(cfg.kcupdate) ~= "table" then cfg.kcupdate = { auto = false } end
 					folder.AddSwitch("Tự cập nhật khi có bản mới", nil, "kcupdate", "auto", { Tooltip = "Có bản mới trên GitHub thì đợi lúc rảnh (không đánh Vicious, không RBC, không Robo Repair)\nrồi tự vào lại đúng server này để chạy bản mới." })
