@@ -57759,12 +57759,38 @@ end
 				end
 				secureCall(gameApi.Toys, localPlayer, antChallenge)
 				local now = os.clock()
+				-- KIT_CET: coi là đã vào khi có buff HOẶC đã bị đưa vào Ant Field
+				local function antStarted()
+					if buffs.AntChallenge then return true end
+					local f = getFieldAt(getRootPart().Position)
+					return f and f.Name == "Ant Field"
+				end
 
-				while not buffs.AntChallenge and os.clock() - now < 4 do
+				while not antStarted() and os.clock() - now < 4 do
 					RunService.Heartbeat:Wait()
 				end
 
-				if not buffs.AntChallenge then
+				if not antStarted() then
+					-- KIT_CET: gọi thẳng không ăn -> bấm E như người chơi rồi trả lời "Yes" nếu game hỏi
+					logger.log("Ant Challenge: thử bấm E")
+					pcall(function()
+						local rootNow = getRootPart()
+						if rootNow and (rootNow.Position - antChallenge.Platform.Position).Magnitude > 12 then
+							walkTo(antChallenge.Platform.Position, true, 4)
+						end
+					end)
+					pcall(function() input:pressActivateButton(true) end)
+					local qb = localPlayer.PlayerGui.ScreenGui:FindFirstChild("QuestionBox")
+					local t2 = os.clock()
+					while not antStarted() and os.clock() - t2 < 5 do
+						if qb and qb.Visible then
+							pcall(function() input:pressButton(qb.Box.YesButton, true, true) end)
+						end
+						RunService.Heartbeat:Wait()
+					end
+				end
+
+				if not antStarted() then
 					logger.warn("Failed to activate Ant Challenge")
 					inventory.time["Ant Pass"] = os.clock()
 					return
