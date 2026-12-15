@@ -1,3 +1,4 @@
+_G.KitcetVersion = "v0.1" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -3281,7 +3282,7 @@ connections:Add("stopdrag", UserInputService.InputEnded:Connect(function(n)
 	end
 end))
 
-	local title = "Kit Cét"
+	local title = "Kit Cét " .. (_G.KitcetVersion or "")
 	_G.KitcetCtl = {} -- KIT_CET: sổ đăng ký mọi công tắc/thanh trượt/dropdown cho điều khiển từ xa
 	local uicolor = _G.uicolor and _G.uicolor or Color3.fromRGB(204, 122, 31)
 	local isDesktop
@@ -81197,7 +81198,7 @@ Are you sure you want to enable it?]])
 
 					-- Báo khi repo GitHub có bản mới hơn bản đang chạy
 					local API = "https://api.github.com/repos/baokhangle007/KIT_CET/commits?path=atlas_kitcet.lua&per_page=1"
-					local updLabel = folder.AddLabel("Phiên bản: đang kiểm tra...")
+					local updLabel = folder.AddLabel("Phiên bản: " .. (_G.KitcetVersion or "?"))
 					-- Dùng chung kết quả cho mọi acc trên máy, 10 phút mới hỏi GitHub 1 lần
 					-- (GitHub chỉ cho 60 lần/giờ; acc Scout nhảy server liên tục sẽ hết lượt)
 					local SHA_FILE = "kitcet_sha.json"
@@ -81252,7 +81253,7 @@ Are you sure you want to enable it?]])
 					threads:Cancel("kitcet_update")
 					threads:Add("kitcet_update", function()
 						local startSha = latestSha()
-						pcall(function() updLabel.Text = startSha and ("Phiên bản: " .. string.sub(startSha, 1, 7)) or "Phiên bản: không kiểm tra được" end)
+						pcall(function() updLabel.Text = "Phiên bản: " .. (_G.KitcetVersion or "?") .. (startSha and (" (" .. string.sub(startSha, 1, 7) .. ")") or "") end)
 						local notified = false
 						while cfg do
 							for _ = 1, 60 do
