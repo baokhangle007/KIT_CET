@@ -3267,7 +3267,13 @@ end))
 	local title = "Kit Cét"
 	_G.KitcetCtl = {} -- KIT_CET: sổ đăng ký mọi công tắc/thanh trượt/dropdown cho điều khiển từ xa
 	local uicolor = _G.uicolor and _G.uicolor or Color3.fromRGB(204, 122, 31)
-	local isDesktop = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
+	local isDesktop
+	do -- KIT_CET: ScreenGui vừa tạo có thể chưa có kích thước -> đọc thêm kích thước camera
+		local sx, sy = ScreenGui.AbsoluteSize.X, ScreenGui.AbsoluteSize.Y
+		local cam = workspace.CurrentCamera
+		if cam and (sx < 10 or sy < 10) then sx, sy = cam.ViewportSize.X, cam.ViewportSize.Y end
+		isDesktop = sx >= 850 and sy >= 500 and not UserInputService.TouchEnabled or (sx >= 1000 and sy >= 600)
+	end
 
 	if _G.background then
 		ImageLabel.Image = _G.background
@@ -54703,8 +54709,8 @@ local qolIcons = {
 					elseif value>=0.9 then
 						object.BackgroundColor3=Color3.fromHSV(hue,0.25,value*brightness)
 					else
-						-- nền: đen ánh nâu như nhật thực
-						object.BackgroundColor3=Color3.fromHSV(hue,0.4,value*0.75*brightness)
+						-- nền: xám đen trung tính, hơi ấm (dễ đọc chữ hơn nền nâu)
+						object.BackgroundColor3=Color3.fromHSV(hue,0.12,math.clamp(value*0.95+0.02,0,1)*brightness)
 					end
 				else
 					object.BackgroundColor3=Color3.fromHSV(hue,0.45,value*brightness)
@@ -54712,6 +54718,7 @@ local qolIcons = {
 				local eligible=object:IsA("Frame") or object:IsA("ScrollingFrame") or object:IsA("TextButton") or object:IsA("TextBox") or object:IsA("ImageButton")
 				local stroke=object:FindFirstChild("AtlasOutline")
 				local glow=object:FindFirstChild("AtlasOutlineGlow")
+				if kc and not cfg.rbc.uioutline then eligible=object.Name=="Window" end -- KIT_CET: chỉ viền khung ngoài cho đỡ rối mắt
 				if eligible and outlineOn then
 					if not stroke then stroke=Instance.new("UIStroke"); stroke.Name="AtlasOutline"; stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; stroke.Parent=object end
 					stroke.Color=borderColor; stroke.Thickness=thickness; stroke.Transparency=kc and 0.35 or 0; stroke.Enabled=true
@@ -78345,7 +78352,20 @@ end
 				local Debug = debug_.AddFolder("Debug")
 				local appearance = debug_.AddFolder("GUI Colors and Outlines", true)
 				local function restyle() state.rbcCombat:ApplyTheme() end
-				appearance.AddSwitch("Theme KIT_CET (Nhật thực)", restyle, "rbc", "kitcettheme", { Tooltip = "Menu đen - vàng cam, viền vàng. Tắt để dùng màu tự chỉnh bên dưới." })
+				appearance.AddSwitch("Theme KIT_CET (Nhật thực)", restyle, "rbc", "kitcettheme", { Tooltip = "Nền xám đen, điểm nhấn vàng cam, chỉ viền khung ngoài. Bật \"Outline Boxes and Tabs\" nếu muốn viền từng ô. Tắt theme để dùng màu tự chỉnh bên dưới." })
+				do -- KIT_CET: phóng to/thu nhỏ cả giao diện
+					if tonumber(cfg.rbc.uiscale) == nil then cfg.rbc.uiscale = 100 end
+					local function applyScale()
+						local win = _G.atlas and _G.atlas:FindFirstChild("Window")
+						if not win then return end
+						local sc = win:FindFirstChild("KitcetScale") or Instance.new("UIScale")
+						sc.Name = "KitcetScale"
+						sc.Scale = math.clamp((tonumber(cfg.rbc.uiscale) or 100) / 100, 0.6, 1.6)
+						sc.Parent = win
+					end
+					appearance.AddSlider("Cỡ giao diện (%)", applyScale, 60, 160, "rbc", "uiscale", { Left = true, Tooltip = "Phóng to cho dễ đọc chữ (100 = mặc định)." })
+					task.defer(applyScale)
+				end
 				appearance.AddSwitch("Rainbow GUI", restyle, "rbc", "rainbowui")
 				appearance.AddSlider("Rainbow Speed (degrees/sec)", restyle, 1, 90, "rbc", "rainbowspeed", {Left=true})
 				appearance.AddSlider("GUI Brightness", restyle, 10, 100, "rbc", "uibrightness", {Left=true})
