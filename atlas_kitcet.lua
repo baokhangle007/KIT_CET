@@ -80630,6 +80630,31 @@ Are you sure you want to enable it?]])
 						if not ok or type(body) ~= "string" then return nil end
 						return string.match(body, '"sha"%s*:%s*"(%x+)"')
 					end
+					if type(cfg.kcupdate) ~= "table" then cfg.kcupdate = { auto = false } end
+					folder.AddSwitch("Tự cập nhật khi có bản mới", nil, "kcupdate", "auto", { Tooltip = "Có bản mới trên GitHub thì đợi lúc rảnh (không đánh Vicious, không RBC, không Robo Repair)\nrồi tự vào lại đúng server này để chạy bản mới." })
+					local function busyNow()
+						if state.viciousHop and state.viciousHop.fighting then return true end
+						if state.roboRepair and state.roboRepair:IsActive() then return true end
+						local inRbc = false
+						pcall(function()
+							local g = localPlayer.PlayerGui.ScreenGui.ChallengeInfo.RBChallengeInfo
+							inRbc = g.Visible and g.Position.X.Scale < 0.9
+						end)
+						return inRbc
+					end
+					local function applyUpdate(sha)
+						-- bỏ bản lưu cũ để lần chạy lại tải bản mới
+						pcall(function() if delfile and isfile and isfile("kitcet_cache.lua.t") then delfile("kitcet_cache.lua.t") end end)
+						local deadline = os.clock() + 1800
+						while busyNow() and os.clock() < deadline do task.wait(20) end
+						if state.kitcetDcSend then pcall(state.kitcetDcSend, "🔄 Đang tự cập nhật KIT_CET (vào lại server)") end
+						saveConfig(true)
+						-- tải đúng bản mới theo mã commit (không bị bộ nhớ đệm 5 phút của GitHub trả bản cũ)
+						local q = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+						if q then pcall(q, _G.KitcetReloadCode("https://raw.githubusercontent.com/baokhangle007/KIT_CET/" .. sha .. "/atlas_kitcet.lua")) end
+						task.wait(2)
+						pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, localPlayer) end)
+					end
 					threads:Cancel("kitcet_update")
 					threads:Add("kitcet_update", function()
 						local startSha = latestSha()
@@ -80645,7 +80670,10 @@ Are you sure you want to enable it?]])
 								notified = true
 								pcall(function() updLabel.Text = "Có bản mới: " .. string.sub(sha, 1, 7) .. " (chạy lại script)" end)
 								pcall(ui.Notify, "KIT_CET", "Có bản mới trên GitHub, chạy lại script để cập nhật")
-								if state.kitcetDcSend then task.spawn(pcall, state.kitcetDcSend, "🆕 Có bản KIT_CET mới trên GitHub, chạy lại script để cập nhật") end
+								if state.kitcetDcSend then task.spawn(pcall, state.kitcetDcSend, "🆕 Có bản KIT_CET mới trên GitHub" .. (cfg.kcupdate.auto and ", sẽ tự cập nhật lúc rảnh" or ", chạy lại script để cập nhật")) end
+								-- bản lưu cũ hết hạn ngay để lần nhảy server sau tải bản mới
+								pcall(function() if delfile and isfile and isfile("kitcet_cache.lua.t") then delfile("kitcet_cache.lua.t") end end)
+								if cfg.kcupdate.auto then task.spawn(applyUpdate, sha) end
 							end
 						end
 					end)
