@@ -70055,6 +70055,27 @@ end
             if hasEmptyCell or cellCount < (data or 50) then
 				if hasEmptyCell then progression.slotUnlockUntil = nil end
                 if not hasEmptyCell and progression.slotUnlockUntil and os.clock() < progression.slotUnlockUntil then return end
+                -- KIT_CET: luôn hiện giá slot kế tiếp + lý do chưa mua
+                pcall(function()
+                    if not controls["Hive Slot"] then return end
+                    local bought = playerData.Totals.Purchases.HiveSlots or 0
+                    if bought >= 25 then
+                        state.legacyHiveSlotAmt = "đã mua đủ 50 ô"
+                    else
+                        local c = secureCall(gameApi.ItemPackages.GetCost, { Category = "HiveSlot", Amount = 1 }, playerData)
+                        local price = type(c) == "table" and (c.Amount or (c[1] and c[1].Amount)) or nil
+                        local why
+                        if hasEmptyCell then why = "còn ô trống, mua trứng trước"
+                        elseif cellCount < 25 then why = "cần đủ 25 bee"
+                        elseif cellCount >= (data or 50) then why = "đã đủ số bee mục tiêu (" .. tostring(data) .. ")"
+                        elseif honeyLocked and cellCount >= 45 then why = "đang giữ mật cho đồ cuối"
+                        elseif progression.nextSlotTry and os.clock() < progression.nextSlotTry then why = "thử lại sau " .. math.ceil(progression.nextSlotTry - os.clock()) .. "s"
+                        elseif price and price > localPlayer.CoreStats.Honey.Value then why = "thiếu " .. formatNumber(price - localPlayer.CoreStats.Honey.Value) .. " mật"
+                        else why = "đang mua" end
+                        state.legacyHiveSlotAmt = (price and formatNumber(price) or "?") .. " (" .. why .. ")"
+                    end
+                    controls["Hive Slot"].Text = ui.Tr("Next hive slot: ") .. state.legacyHiveSlotAmt
+                end)
                 if not hasEmptyCell and cellCount < (data or 50) and cellCount >= 25 and cellCount < 50 and (playerData.Totals.Purchases.HiveSlots or 0) < 25 and not (honeyLocked and cellCount >= 45) and (not progression.nextSlotTry or os.clock() >= progression.nextSlotTry) then
 					local slotPackage = { Category = "HiveSlot", Amount = 1 }
 					local amount = secureCall(gameApi.ItemPackages.GetCost, slotPackage, playerData).Amount
@@ -70155,9 +70176,6 @@ end
 							logger.warn("Hive slot purchase not confirmed (cost", freshAmount, "honey", localPlayer.CoreStats.Honey.Value, "); retrying in 3 minutes")
 						end
 					end
-				elseif state.bees >= 25 and controls["Hive Slot"] then
-					state.legacyHiveSlotAmt = "0?"
-					controls["Hive Slot"].Text = ui.Tr("Next hive slot: ") .. "0?"
 				end
 
 				if hasEmptyCell then
