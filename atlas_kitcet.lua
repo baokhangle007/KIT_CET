@@ -80665,7 +80665,9 @@ Are you sure you want to enable it?]])
 									task.wait(1)
 								until os.clock() > deadline or cfg.vicscout.role ~= "Scout"
 								if cfg.vicscout.role ~= "Scout" then return end
+								if state.kcHopCount then state.kcHopCount("scouted") end
 								if model then
+									if state.kcHopCount and not scout.reported[game.JobId] then state.kcHopCount("foundVic") end
 									if not scout.reported[game.JobId] then
 										scout.reported[game.JobId] = true
 										local msg = string.format("🐝 Thấy %sVicious Bee lvl %s ở %s | VICSCOUT|%s|%s|%d|%s",
@@ -80943,7 +80945,9 @@ Are you sure you want to enable it?]])
 									task.wait(1)
 								until os.clock() > deadline or ss.role ~= "Scout"
 								if ss.role ~= "Scout" then return end
+								if state.kcHopCount then state.kcHopCount("scouted") end
 								if sprout then
+									if state.kcHopCount then state.kcHopCount("foundSprout") end
 									post(string.format("🌱 Thấy Sprout **%s** ở %s | SPROUTSCOUT|%s|%s|%s", kind, tostring(field or "?"), game.JobId, kind, tostring(field or "")))
 									pcall(ui.Notify, "Sprout Scout", "Thấy Sprout " .. kind .. ", đã báo acc Main")
 									status("có Sprout " .. kind .. ", đứng chờ Main (không farm)")
@@ -81096,6 +81100,8 @@ Are you sure you want to enable it?]])
 						return cfg.combat.vicioushop or cfg.sprouts.hop
 							or (cfg.vicscout and cfg.vicscout.role == "Main")
 							or (cfg.sproutscout and cfg.sproutscout.role == "Main")
+							or (cfg.vicscout and cfg.vicscout.role == "Scout")
+							or (cfg.sproutscout and cfg.sproutscout.role == "Scout")
 					end
 
 					-- Đếm theo thay đổi của bảng thống kê (bảng này về 0 mỗi lần script chạy lại)
@@ -81180,12 +81186,15 @@ Are you sure you want to enable it?]])
 								{ name = "🎁 Loot", value = loot },
 							},
 							footer = { text = "KIT_CET • Tổng cả phiên • (+) tăng thêm từ lần báo trước" },
+							_scout = (rep.scouted or 0) > 0 and { name = "🔎 Scout", value = "Đã dò **" .. fmtN(rep.scouted) .. "** server · thấy " .. fmtN(rep.foundVic or 0) .. " Vicious · " .. fmtN(rep.foundSprout or 0) .. " Sprout" } or nil,
 							timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
 						}, inv
 					end
 
 					local function send(force)
 						local embed, inv = buildEmbed()
+						if embed._scout then table.insert(embed.fields, 2, embed._scout) end
+						embed._scout = nil
 						local ok = false
 						if cfg.webhook and cfg.webhook.url and cfg.webhook.url ~= "" then
 							ok = httprequest({
@@ -81204,6 +81213,10 @@ Are you sure you want to enable it?]])
 						return ok
 					end
 					state.kcHopReportSend = function() return send(true) end
+					state.kcHopCount = function(k)
+						rep[k] = (rep[k] or 0) + 1
+						save()
+					end
 
 					-- Báo ngay khi nhặt được món hiếm
 					local RARE = { "mythic", "diamond egg", "star jelly", "star treat", "gifted", "legendary", "supreme", "neonberry", "spirit petal" }
