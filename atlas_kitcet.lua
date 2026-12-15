@@ -74291,7 +74291,7 @@ end
 			if not src and getcustomasset and writefile and isfile then
 				-- hình mặc định của KIT_CET (tải 1 lần từ GitHub rồi lưu trên máy)
 				pcall(function()
-					local fn = "kitcet_home_default.png"
+					local fn = "kitcet_home_default2.png"
 					if not isfile(fn) then
 						local data = game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png")
 						if type(data) == "string" and string.sub(data, 2, 4) == "PNG" then writefile(fn, data) end
