@@ -76772,7 +76772,7 @@ end
 				}
 				-- Cập nhật tiến độ + trạng thái mỗi 2 giây
 				task.spawn(function()
-					while not state.stop do
+					while cfg and state and not state.stop do
 						task.wait(2)
 						pcall(function()
 							statusLabel.Text = q.enabled and bq.status or "Đang tắt"
@@ -77430,7 +77430,7 @@ more accurate dodging]],
 
 					task.spawn(function()
 						local endSeen = false
-						while not state.stop do
+						while cfg and state and not state.stop do
 							task.wait(1)
 							pcall(function()
 								local r = currentRound()
@@ -79080,7 +79080,7 @@ Are you sure you want to enable it?]])
 					superLag.vol[sound] = sound.Volume
 					sound.Volume = 0
 					sound:GetPropertyChangedSignal("Volume"):Connect(function()
-						if superLag.on and cfg.antilag.supermute ~= false and superLag.vol[sound] ~= nil and sound.Volume ~= 0 then
+						if cfg and superLag.on and cfg.antilag.supermute ~= false and superLag.vol[sound] ~= nil and sound.Volume ~= 0 then
 							superLag.vol[sound] = sound.Volume
 							sound.Volume = 0
 						end
@@ -79241,7 +79241,7 @@ Are you sure you want to enable it?]])
 				end
 
 				local function superCullLoop(myGen)
-					while superLag.on and superLag.gen == myGen do
+					while cfg and superLag.on and superLag.gen == myGen do
 						local char = localPlayer.Character
 						local root = char and char:FindFirstChild("HumanoidRootPart")
 						if root then
@@ -79518,7 +79518,7 @@ Are you sure you want to enable it?]])
 				task.spawn(function()
 					local Stats = game:GetService("Stats")
 					local highSince = nil
-					while not state.stop do
+					while cfg and state and not state.stop do
 						frames = 0
 						task.wait(2)
 						perf.fps = math.floor(frames / 2 + 0.5)
@@ -80691,7 +80691,7 @@ Are you sure you want to enable it?]])
 						local startSha = latestSha()
 						pcall(function() updLabel.Text = startSha and ("Phiên bản: " .. string.sub(startSha, 1, 7)) or "Phiên bản: không kiểm tra được" end)
 						local notified = false
-						while true do
+						while cfg do
 							for _ = 1, 60 do
 								task.wait(30)
 								pcall(function() errLabel.Text = "Lỗi đã ghi: " .. #errors end)
@@ -80781,7 +80781,7 @@ Are you sure you want to enable it?]])
 						if (not cfg.discordctl or not cfg.discordctl.enabled) and not writefile then
 							pcall(ui.Notify, "Vic Scout", "Executor không có writefile: bật Discord Control để Scout báo được cho Main")
 						end
-						while cfg.vicscout.role == "Scout" and not state.stop do
+						while cfg and state and cfg.vicscout.role == "Scout" and not state.stop do
 							local ok, err = pcall(function()
 								local char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
 								char:WaitForChild("HumanoidRootPart", 20)
@@ -80916,7 +80916,7 @@ Are you sure you want to enable it?]])
 					scout.writeReport = writeReport
 
 					local function mainFileLoop()
-						while cfg.vicscout.role == "Main" and not state.stop do
+						while cfg and state and cfg.vicscout.role == "Main" and not state.stop do
 							if not scout.joining and not (state.viciousHop and state.viciousHop.fighting) then
 								local best = nil
 								for _, d in ipairs(readReports()) do
@@ -81083,7 +81083,7 @@ Are you sure you want to enable it?]])
 
 					local function scoutLoop()
 						cfg.sprouts.hop = false -- Scout tự nhảy, tắt Sprout Hop thường
-						while ss.role == "Scout" and not state.stop do
+						while cfg and state and ss.role == "Scout" and not state.stop do
 							local ok, err = pcall(function()
 								local char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
 								char:WaitForChild("HumanoidRootPart", 20)
@@ -81157,7 +81157,7 @@ Are you sure you want to enable it?]])
 					end
 
 					local function mainFileLoop()
-						while ss.role == "Main" and not state.stop do
+						while cfg and state and ss.role == "Main" and not state.stop do
 							if not sc.joining then
 								local best = nil
 								for _, d in ipairs(readReports()) do
@@ -81423,7 +81423,7 @@ Are you sure you want to enable it?]])
 
 					-- Vòng lặp: cập nhật số liệu + gửi định kỳ
 					task.spawn(function()
-						while not state.stop do
+						while cfg and state and not state.stop do
 							task.wait(30)
 							pcall(checkRare)
 							pcall(function()
@@ -81524,7 +81524,7 @@ Are you sure you want to enable it?]])
 
 					-- Đồng bộ hiển thị với nút gốc + trạng thái mỗi giây
 					task.spawn(function()
-						while not state.stop do
+						while cfg and state and not state.stop do
 							for _, m in ipairs(mirrors) do
 								local ok, v = pcall(m.get)
 								if ok and v ~= m.last then
@@ -81593,7 +81593,7 @@ Are you sure you want to enable it?]])
 					task.spawn(function()
 						local highSince = nil
 						local lastHop = 0
-						while not state.stop do
+						while cfg and state and not state.stop do
 							task.wait(5)
 							pcall(function()
 								local ping = math.floor(localPlayer:GetNetworkPing() * 1000)
@@ -81654,7 +81654,7 @@ Are you sure you want to enable it?]])
 					local started = os.clock()
 					task.spawn(function()
 						task.wait(10) -- đợi menu và config nạp xong
-						while not state.stop do
+						while cfg and state and not state.stop do
 							pcall(function()
 								local h = tonumber(os.date("%H")) or 0
 								local parts = {}
