@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.4" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v0.5" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -78956,14 +78956,8 @@ Are you sure you want to enable it?]])
 				controls["Hide Particles"] = antiLagFolder.AddSwitch("Hide Particles", function(n)
 					if n then
 						local n, p = pcall(function()
-							local o = require(ReplicatedStorage.LocalAmulets).CreatePlayerAmulets
-
-							if not isfunctionhooked(o) then
-								hookfunction(o, function()
-								end)
-
-								tokenFilter.list[o] = true
-							end
+							-- KIT_CET: KHÔNG chặn LocalAmulets.CreatePlayerAmulets nữa: chặn hàm này làm hỏng bảng
+							-- nhận amulet (bấm Yes/No không ăn, kể cả bấm tay).
 
 							local o = require(ReplicatedStorage.LocalFX).ClientRun
 
