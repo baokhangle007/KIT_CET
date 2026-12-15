@@ -81878,10 +81878,7 @@ Are you sure you want to enable it?]])
 						end
 						return "Không có bảng amulet nào đang mở"
 					end
-					local folder = controls.home.AddFolder("Bảng Amulet (KIT_CET)", true)
-					folder.AddButton("Thay mới / Yes", function() ui.Notify("Amulet", state.kcAmuletPress(true)) end)
-					folder.AddButton("Giữ cũ / No", function() ui.Notify("Amulet", state.kcAmuletPress(false)) end)
-					folder.AddSwitch("Mở khoá chuột khi có bảng hỏi", nil, "kcamulet", "unlockmouse", { Tooltip = "Khi camera ở góc nhìn thứ nhất chuột bị khoá giữa màn hình nên không bấm được Yes/No. Bật cái này để chuột tự mở khoá khi có bảng amulet / bảng hỏi." })
+					-- (đã bỏ mục "Bảng Amulet" ở tab Home; vẫn dùng được lệnh Discord !amulet yes|no)
 					local UIS = game:GetService("UserInputService")
 					pcall(function() RunService:UnbindFromRenderStep("kitcet_amulet_mouse") end)
 					RunService:BindToRenderStep("kitcet_amulet_mouse", Enum.RenderPriority.Last.Value + 1, function()
