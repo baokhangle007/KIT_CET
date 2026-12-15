@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.2" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v0.3" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -44673,8 +44673,8 @@ do
 			local text = rewardsPopUp.AmuletFrame.Title.Text
 			local amuletKind = cfg.amulet.ant and string.find(text, "Ant Amulet") ~= nil and "ant" or cfg.amulet.kb and string.find(text, "King Beetle Amulet") ~= nil and "kb" or cfg.amulet.rbc and string.find(text, "Cog Amulet") ~= nil and "rbc" or cfg.amulet.sb and string.find(text, "Stick Bug Amulet") ~= nil and "sb" or cfg.amulet.snail and string.find(text, "Shell Amulet") ~= nil and "snail"
 
-			if not amuletKind and state.kcPopupSince and os.clock() - state.kcPopupSince >= 20 then
-				-- KIT_CET: amulet không có quy tắc nào, bạn không chọn trong 20 giây -> giữ amulet cũ
+			if not amuletKind and state.kcPopupSince and os.clock() - state.kcPopupSince >= 60 then
+				-- KIT_CET: amulet không có quy tắc nào, bạn không chọn trong 60 giây -> giữ amulet cũ
 				local qbK = localPlayer.PlayerGui.ScreenGui:FindFirstChild("QuestionBox")
 				local tK = os.clock()
 				while rewardsPopUp.Visible and os.clock() - tK < 4 do
@@ -44991,7 +44991,7 @@ do
 		end)
 		local rpVis = localPlayer.PlayerGui.ScreenGui.RewardsPopUp.Visible
 		if rpVis then state.kcPopupSince = state.kcPopupSince or os.clock() else state.kcPopupSince = nil end
-		local rpUserTime = rpVis and os.clock() - (state.kcPopupSince or os.clock()) < 20 -- KIT_CET: 20 giây để bạn tự chọn
+		local rpUserTime = rpVis and os.clock() - (state.kcPopupSince or os.clock()) < 60 -- KIT_CET: 60 giây để bạn tự chọn
 		if questionBox.Visible and not kcKeepQuestion and not (rpUserTime or (state and state.kcAmuletHold and os.clock() < state.kcAmuletHold)) then
 			local noButton = questionBox.Box.NoButton
 
@@ -82286,7 +82286,7 @@ Are you sure you want to enable it?]])
 				do local function kitcetAmuletInit()
 				-- ===== KIT_CET: Bảng amulet – không tự bấm No khi bạn đang chọn, nút bấm Yes/No hộ, mở khoá chuột =====
 					if type(cfg.kcamulet) ~= "table" then cfg.kcamulet = {} end
-					if cfg.kcamulet.unlockmouse == nil then cfg.kcamulet.unlockmouse = false end
+					cfg.kcamulet.unlockmouse = true -- KIT_CET: luôn mở khoá chuột khi có bảng hỏi
 					local sg = localPlayer.PlayerGui:WaitForChild("ScreenGui")
 					local function fire(btn)
 						if not btn then return end
