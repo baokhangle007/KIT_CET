@@ -9,13 +9,21 @@ end
 -- (nhiều acc tải liên tục sẽ bị GitHub chặn 429 -> loadstring trả nil -> "attempt to call a nil value").
 -- Tải hỏng thì thử lại 5 lần, vẫn hỏng thì báo lỗi rõ ràng thay vì lỗi nil.
 _G.KitcetReloadCode = function(url)
-	return 'local U="' .. url .. '" local C="kitcet_cache.lua" local s,f '
+	return 'if _G.KitcetQueuedRun or _G.loading or _G.atlas then return end _G.KitcetQueuedRun=true local U="' .. url .. '" local C="kitcet_cache.lua" local s,f '
 		.. 'pcall(function() if isfile and isfile(C) and isfile(C..".t") and os.time()-(tonumber(readfile(C..".t")) or 0)<1800 then s=readfile(C) end end) '
 		.. 'if s then f=loadstring(s) end '
 		.. 'if not f then for i=1,5 do local ok,r=pcall(game.HttpGet,game,U) '
 		.. 'if ok and type(r)=="string" then f=loadstring(r) if f then pcall(writefile,C,r) pcall(writefile,C..".t",tostring(os.time())) break end end '
 		.. 'task.wait(5*i) end end '
 		.. 'if f then f() else warn("KIT_CET: không tải được script từ GitHub (mạng/429), thử chạy lại sau") end'
+end
+
+-- Xếp lịch chạy lại KIT_CET ở server mới (dùng cho Vicious/Sprout Server Hop 1 acc)
+_G.KitcetQueueSelf = function()
+	local cfgTable = _G.KitcetCfgRef
+	if cfgTable and cfgTable.kchop and cfgTable.kchop.autoreload == false then return end
+	local q = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+	if q then pcall(q, _G.KitcetReloadCode("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua")) end
 end
 
 -- Apply branding before the startup guard, including an already-running window.
@@ -65630,6 +65638,7 @@ do
 		self.hopAt = os.clock()
 		self:EnsureTeleportWatch()
 		self:MarkVisited(game.JobId)
+		pcall(_G.KitcetQueueSelf) -- KIT_CET: tự chạy lại script ở server mới
 		local candidates = {}
 		local servers = self:FetchServers()
 		if servers then
@@ -65880,6 +65889,7 @@ do
 		self.hopAt = os.clock()
 		self:EnsureTeleportWatch()
 		self:MarkVisited(game.JobId)
+		pcall(_G.KitcetQueueSelf) -- KIT_CET: tự chạy lại script ở server mới
 		local candidates = {}
 		local servers = self:FetchServers()
 		if servers then
@@ -80994,6 +81004,9 @@ Are you sure you want to enable it?]])
 					local opt = cfg.kchop
 					if opt.enabled == nil then opt.enabled = true end
 					if opt.interval == nil then opt.interval = 60 end
+					if opt.autoreload == nil then opt.autoreload = true end
+					if opt.rare == nil then opt.rare = true end
+					_G.KitcetCfgRef = cfg
 					local FILE = "kitcet_hopreport_" .. localPlayer.UserId .. ".json"
 					local RARITIES = { "Epic+", "Gummy", "Moon", "Rare", "Basic" }
 
@@ -81147,10 +81160,44 @@ Are you sure you want to enable it?]])
 					end
 					state.kcHopReportSend = function() return send(true) end
 
+					-- Báo ngay khi nhặt được món hiếm
+					local RARE = { "mythic", "diamond egg", "star jelly", "star treat", "gifted", "legendary", "supreme", "neonberry", "spirit petal" }
+					local prevInv = items()
+					local function checkRare()
+						local inv = items()
+						local found = {}
+						for k, v in pairs(inv) do
+							local before = prevInv[k] or 0
+							if v > before then
+								local name = string.lower(pretty(k))
+								for _, pat in ipairs(RARE) do
+									if string.find(name, pat, 1, true) then
+										table.insert(found, pretty(k) .. " +" .. (v - before) .. " (có " .. v .. ")")
+										break
+									end
+								end
+							end
+						end
+						prevInv = inv
+						if opt.rare and #found > 0 then
+							local text = "✨ **" .. localPlayer.Name .. "** nhặt được: " .. table.concat(found, ", ")
+							local sent = false
+							if cfg.webhook and cfg.webhook.url and cfg.webhook.url ~= "" then
+								sent = httprequest({
+									Method = "POST", Url = cfg.webhook.url,
+									Headers = { ["Content-Type"] = "application/json" },
+									Body = HttpService:JSONEncode({ username = "KIT_CET", content = text }),
+								}, "Báo món hiếm: gửi webhook lỗi") ~= nil
+							end
+							if not sent and state.kitcetDcPost then pcall(state.kitcetDcPost, text) end
+						end
+					end
+
 					-- Vòng lặp: cập nhật số liệu + gửi định kỳ
 					task.spawn(function()
 						while not state.stop do
 							task.wait(30)
+							pcall(checkRare)
 							pcall(function()
 								pullStats()
 								save()
@@ -81165,6 +81212,7 @@ Are you sure you want to enable it?]])
 					local folder = controls.webhook.AddFolder("Báo cáo Hop (KIT_CET)", true)
 					folder.AddSwitch("Báo cáo Hop mỗi giờ", nil, "kchop", "enabled", { Tooltip = "Khi bật Vicious Hop / Sprout Hop (hoặc vai trò Main): gửi báo cáo kiểu embed\nVicious kill, Sprout đã farm theo loại, loot cả phiên (+ tăng thêm).\nGửi qua Webhook URL; không có thì qua bot Discord Control." })
 					folder.AddSlider("Báo cáo mỗi (phút)", nil, 15, 180, "kchop", "interval", { Left = true })
+					folder.AddSwitch("Báo ngay khi nhặt món hiếm", nil, "kchop", "rare", { Tooltip = "Mythic, Diamond Egg, Star Jelly, Star Treat, Gifted, Legendary, Supreme, Neonberry, Spirit Petal…\nGửi qua Webhook URL hoặc bot Discord Control." })
 					folder.AddButton("Gửi báo cáo ngay", function() task.spawn(send, true) end)
 					folder.AddButton("Bắt đầu phiên mới", function()
 						rep = newSession()
@@ -81219,7 +81267,10 @@ Are you sure you want to enable it?]])
 					local vicLabel = solo.AddLabel("Vicious Hop: tắt")
 					mirrorSwitch(solo, "Sprout Server Hop", "Sprout Server Hop", function() return cfg.sprouts.hop == true end)
 					local sproutLabel = solo.AddLabel("Sprout Hop: tắt")
-					local tip = solo.AddLabel("1 acc: nên để KIT_CET trong autoexec để tự chạy lại sau mỗi lần nhảy.")
+					if type(cfg.kchop) == "table" then
+						solo.AddSwitch("Tự chạy lại sau khi nhảy", nil, "kchop", "autoreload", { Tooltip = "Mỗi lần Vicious/Sprout Server Hop nhảy server, tự xếp lịch chạy lại KIT_CET\n(dùng bản lưu trong máy), không cần autoexec." })
+					end
+					local tip = solo.AddLabel("Có autoexec rồi cũng không sao: script chỉ chạy 1 bản mỗi server.")
 					pcall(function() tip.TextWrapped = true; tip.Size = UDim2.new(1, 0, 0, 30) end)
 
 					-- Nhiều acc: alt dò, acc chính vào
