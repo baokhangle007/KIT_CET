@@ -44928,7 +44928,7 @@ do
 			end
 		end
 
-		if questionBox.Visible then
+		if questionBox.Visible and not (localPlayer.PlayerGui.ScreenGui.RewardsPopUp.Visible or (state and state.kcAmuletHold and os.clock() < state.kcAmuletHold)) then
 			local noButton = questionBox.Box.NoButton
 
 			while questionBox.Visible do
@@ -79925,6 +79925,7 @@ Are you sure you want to enable it?]])
 						"`!server` – xem server + link vào | `!join <JobId>` – vào đúng server đó",
 						"`!blender [list|add <món> <số>|clear|on|off]` – hàng chờ Blender",
 						"`!update` – cập nhật lên bản mới nhất ngay",
+						"`!amulet yes|no` – trả lời bảng amulet đang mở (yes = thay mới, no = giữ cũ)",
 						"`!errors` – xem 10 lỗi gần nhất của script",
 						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
 						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
@@ -80275,6 +80276,12 @@ Are you sure you want to enable it?]])
 						end
 					end
 
+					dcCommands.amulet = function(args)
+						if not state.kcAmuletPress then return dcSend("Chưa sẵn sàng") end
+						local a = string.lower(args[1] or "")
+						if a ~= "yes" and a ~= "no" then return dcSend("Dùng: `!amulet yes` (thay mới) hoặc `!amulet no` (giữ cũ)") end
+						dcSend(state.kcAmuletPress(a == "yes"))
+					end
 					dcCommands.update = function()
 						if not state.kcForceUpdate then return dcSend("Chưa sẵn sàng") end
 						if state.kcForceUpdate() then
@@ -81691,6 +81698,56 @@ Are you sure you want to enable it?]])
 						end
 					end)
 				end kitcetScheduleInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				do local function kitcetAmuletInit()
+				-- ===== KIT_CET: Bảng amulet – không tự bấm No khi bạn đang chọn, nút bấm Yes/No hộ, mở khoá chuột =====
+					if type(cfg.kcamulet) ~= "table" then cfg.kcamulet = {} end
+					if cfg.kcamulet.unlockmouse == nil then cfg.kcamulet.unlockmouse = true end
+					local sg = localPlayer.PlayerGui:WaitForChild("ScreenGui")
+					local function fire(btn)
+						if not btn then return end
+						state.kcAmuletHold = os.clock() + 3
+						for _, sig in ipairs({ "MouseButton1Click", "Activated", "MouseButton1Down", "MouseButton1Up" }) do
+							pcall(function() if firesignal then firesignal(btn[sig]) end end)
+						end
+					end
+					state.kcAmuletPress = function(yes)
+						local qb = sg:FindFirstChild("QuestionBox")
+						local rp = sg:FindFirstChild("RewardsPopUp")
+						if qb and qb.Visible then
+							fire(qb.Box:FindFirstChild(yes and "YesButton" or "NoButton"))
+							return "✅ Đã bấm " .. (yes and "Yes" or "No") .. " ở bảng xác nhận"
+						elseif rp and rp.Visible then
+							fire(rp:FindFirstChild(yes and "YesButton" or "NoButton"))
+							if yes then
+								-- game hỏi lại "Equip the new amulet?" -> bấm Yes luôn
+								task.spawn(function()
+									local t = os.clock()
+									while os.clock() - t < 3 do
+										task.wait(0.1)
+										if qb and qb.Visible then fire(qb.Box:FindFirstChild("YesButton")) break end
+									end
+								end)
+							end
+							return "✅ Đã chọn " .. (yes and "thay amulet mới" or "giữ amulet cũ")
+						end
+						return "Không có bảng amulet nào đang mở"
+					end
+					local folder = controls.home.AddFolder("Bảng Amulet (KIT_CET)", true)
+					folder.AddButton("Thay mới / Yes", function() ui.Notify("Amulet", state.kcAmuletPress(true)) end)
+					folder.AddButton("Giữ cũ / No", function() ui.Notify("Amulet", state.kcAmuletPress(false)) end)
+					folder.AddSwitch("Mở khoá chuột khi có bảng hỏi", nil, "kcamulet", "unlockmouse", { Tooltip = "Khi camera ở góc nhìn thứ nhất chuột bị khoá giữa màn hình nên không bấm được Yes/No. Bật cái này để chuột tự mở khoá khi có bảng amulet / bảng hỏi." })
+					local UIS = game:GetService("UserInputService")
+					pcall(function() RunService:UnbindFromRenderStep("kitcet_amulet_mouse") end)
+					RunService:BindToRenderStep("kitcet_amulet_mouse", Enum.RenderPriority.Last.Value + 1, function()
+						if not cfg or not cfg.kcamulet or not cfg.kcamulet.unlockmouse then return end
+						local qb = sg:FindFirstChild("QuestionBox")
+						local rp = sg:FindFirstChild("RewardsPopUp")
+						if (qb and qb.Visible) or (rp and rp.Visible) then
+							if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then UIS.MouseBehavior = Enum.MouseBehavior.Default end
+							UIS.MouseIconEnabled = true
+						end
+					end)
+				end kitcetAmuletInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
