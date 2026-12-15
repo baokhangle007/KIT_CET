@@ -70706,6 +70706,30 @@ end
 			end
 		end,
 	}
+	-- KIT_CET: lộ trình Progression riêng (mặc định), lộ trình gốc Atlas giữ ở remoteData.atlasDefault
+	remoteData.atlasDefault = remoteData.default
+	remoteData.kitcetRoute = {
+		{ Type = "Codes", Data = { "38217", "BeesBuzz123", "BopMaster", "Connoisseur", "Crawlers", "777", "Nectar", "Roof", "Wax" } },
+		{ Type = "Codes", Data = "ClubBean", Bees = 15 },
+		{ Type = "Codes", Data = "ThreeBeeVee", Bees = 35 },
+		{ Type = "Field", Data = { "Dandelion Field", "Bamboo Field", "Pineapple Patch", "Pine Tree Forest" } },
+		{ Type = "Event Bee", Data = { "Tabby", "Festive", "Gummy", "Vicious", "Puppy", "Photon", "Cobalt", "Crimson" } },
+		{
+			Type = "Purchase",
+			Data = {
+				"Backpack", "Magnet", "Canister", "Vacuum", "Belt Pocket", "Compressor", "Super-Scooper", "Helmet",
+				"Port-O-Hive", "Electro-Magnet", "Honey Dipper", "Propeller Hat", "Looker Guard", "Brave Guard",
+				"Hiking Boots", "Belt Bag", "Bubble Wand", "Basic Sprinkler", "PlasticPlanter", "Beekeeper's Mask",
+				"Beekeeper's Boots", "Mondo Belt Bag", "Blue Port-O-Hive", "Silver Soakers", "Elite Blue Guard",
+				"Elite Red Guard", "CandyPlanter", "Glider", "Porcelain Dipper", "Porcelain Port-O-Hive",
+				"Blue ClayPlanter", "Red ClayPlanter", "Bubble Mask", "Cobalt Guard", "Golden Gushers", "TackyPlanter",
+				"Diamond Mask", "Honeycomb Belt", "Crimson Guard", "Diamond Drenchers", "Coconut Canister",
+				"PesticidePlanter", "The Supreme Saturator", "Gummy Boots", "PetalPlanter",
+			},
+			Craft = true,
+		},
+	}
+	remoteData.default = remoteData.kitcetRoute
 
 do
     local builder = {status = "Create a route or continue using your existing route."}
@@ -76505,6 +76529,21 @@ end
 				cfg.toys.route = false
 				saveConfig()
 			end, 90)
+
+			Progression.AddButton("Lộ trình KIT_CET", function()
+				cfg.toys.route = HttpService:JSONDecode(HttpService:JSONEncode(remoteData.kitcetRoute))
+				remoteData.time = nil
+				saveConfig()
+				local rb = cfg.toys.routebuilder
+				ui.Notify("Auto Progression", (type(rb) == "table" and rb.enabled) and "Đã chọn lộ trình KIT_CET (tắt Route Builder để dùng)" or "Đã chọn lộ trình KIT_CET")
+			end, 95)
+
+			Progression.AddButton("Lộ trình gốc Atlas", function()
+				cfg.toys.route = HttpService:JSONDecode(HttpService:JSONEncode(remoteData.atlasDefault))
+				remoteData.time = nil
+				saveConfig()
+				ui.Notify("Auto Progression", "Đã chọn lộ trình gốc Atlas")
+			end, 95)
 
 			do local function kitcetBlenderQueueInit()
 			-- ===== KIT_CET: Hàng chờ Blender – xếp nhiều món, mỗi món một số lượng, tự xay lần lượt =====
