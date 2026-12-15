@@ -74307,7 +74307,8 @@ end
 		end
 	end)
 
-	controls["Vietnamese"] = Home.AddSwitch("Tiếng Việt (Vietnamese)", function(isVi)
+	-- KIT_CET: tab Home chỉ để thời gian + thông số farm + Stop Everything; ngôn ngữ chuyển sang tab Config
+	controls["Vietnamese"] = controls.config.AddFolder("Ngôn ngữ (Language)").AddSwitch("Tiếng Việt (Vietnamese)", function(isVi)
 		ui.SetLanguage(isVi and "vi" or "en")
 	end, "misc", "vietnamese")
 
@@ -79628,11 +79629,6 @@ Are you sure you want to enable it?]])
 				-- KIT_CET: 1 nút bật mọi chế độ giảm lag (giữ token hiện để farm bình thường)
 				local maxLagFn
 				antiLagFolder.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
-				do -- KIT_CET: để nút ở tab Home cho dễ thấy
-					local homeLag = controls.home.AddFolder("Giảm Lag (KIT_CET)", true)
-					homeLag.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
-					homeLag.AddLabel("Chỉnh chi tiết: tab Debug > mục Anti Lag")
-				end
 				maxLagFn = function()
 					local function findCtl(name)
 						if controls[name] and controls[name].Set then return controls[name] end
@@ -81791,7 +81787,7 @@ Are you sure you want to enable it?]])
 						return h >= from or h < to
 					end
 
-					local home = controls.home
+					local home = controls.hop or controls.home -- KIT_CET: Hẹn giờ nằm ở tab Hop
 					if not home then return end
 					local folder = home.AddFolder("Hẹn giờ (KIT_CET)", true)
 					for _, it in ipairs(ITEMS) do
