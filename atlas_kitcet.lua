@@ -6867,6 +6867,7 @@ end))
 		home = ui.AddTab("Home", "rbxassetid://10723415903", nil, true),
 		farming = ui.AddTab("Farming", "rbxassetid://10723407389", true),
 		combat = ui.AddTab("Combat", "rbxassetid://10734975692", true),
+		hop = ui.AddTab("Hop", "rbxassetid://10723407389", true), -- KIT_CET: gom mọi chức năng nhảy server
 		quests = ui.AddTab("Quests", "rbxassetid://10709781824", true),
 		planters = ui.AddTab("Planters", "rbxassetid://10747362748", true),
 		toys = ui.AddTab("Toys", "rbxassetid://10747361919", true),
@@ -81007,11 +81008,16 @@ Are you sure you want to enable it?]])
 						return t
 					end
 					local function pretty(key) return (string.gsub(tostring(key), "(%l)(%u)", "%1 %2")) end
+					local function honey()
+						local h = 0
+						pcall(function() h = localPlayer.CoreStats.Honey.Value end)
+						return h
+					end
 
 					local function newSession()
 						local inv = items()
 						return { start = now(), lastReport = now(), seen = now(), base = inv, last = inv,
-							vicious = 0, windy = 0, boss = 0, sprouts = {}, lastStinger = inv.Stinger or 0 }
+							vicious = 0, windy = 0, boss = 0, sprouts = {}, lastStinger = inv.Stinger or 0, honeyStart = honey(), honeyLast = honey() }
 					end
 					local rep = nil
 					pcall(function()
@@ -81022,6 +81028,7 @@ Are you sure you want to enable it?]])
 						rep = newSession()
 					end
 					rep.sprouts = rep.sprouts or {}
+					if rep.honeyStart == nil then rep.honeyStart = honey(); rep.honeyLast = rep.honeyStart end
 					local function save()
 						rep.seen = now()
 						pcall(function() if writefile then writefile(FILE, HttpService:JSONEncode(rep)) end end)
@@ -81089,6 +81096,16 @@ Are you sure you want to enable it?]])
 							table.insert(lines, pretty(k) .. " × **" .. fmtN(inv[k]) .. "**" .. (d ~= 0 and (" (" .. (d > 0 and "+" or "") .. fmtN(d) .. ")") or ""))
 						end
 						local stingerGain = (inv.Stinger or 0) - (rep.base.Stinger or 0)
+						local h = honey()
+						local hours = math.max(1 / 60, (now() - rep.start) / 3600)
+						local function short(n)
+							n = tonumber(n) or 0
+							local a = math.abs(n)
+							local txt = a >= 1e12 and string.format("%.2fT", a / 1e12) or a >= 1e9 and string.format("%.2fB", a / 1e9) or a >= 1e6 and string.format("%.2fM", a / 1e6) or a >= 1e3 and string.format("%.1fK", a / 1e3) or tostring(math.floor(a))
+							return (n < 0 and "-" or "") .. txt
+						end
+						local honeyText = "**" .. short(h - rep.honeyStart) .. "** cả phiên · " .. short((h - rep.honeyStart) / hours) .. "/giờ · +" .. short(h - (rep.honeyLast or h)) .. " từ lần báo trước"
+						rep.honeyLast = h
 						local desc = "**" .. localPlayer.Name .. "** · Farm từ <t:" .. rep.start .. ":t>"
 						local loot = #lines > 0 and table.concat(lines, "\n") or "Chưa có gì mới"
 						if #loot > 3000 then loot = string.sub(loot, 1, 3000) .. "\n…" end
@@ -81100,6 +81117,7 @@ Are you sure you want to enable it?]])
 								{ name = "🐝 Vicious Bee kills", value = fmtN(rep.vicious or 0) .. " · " .. (stingerGain >= 0 and "+" or "") .. fmtN(stingerGain) .. " stingers", inline = true },
 								{ name = "🌪️ Windy Bee gặp", value = fmtN(rep.windy or 0), inline = true },
 								{ name = "👑 Boss kills", value = fmtN(rep.boss or 0), inline = true },
+								{ name = "🍯 Mật", value = honeyText },
 								{ name = "🌱 Sprout đã farm", value = "**" .. total .. "**" .. (#parts > 0 and (" (" .. table.concat(parts, ", ") .. ")") or "") },
 								{ name = "🎁 Loot", value = loot },
 							},
@@ -81159,6 +81177,88 @@ Are you sure you want to enable it?]])
 						pcall(ui.Notify, "Báo cáo Hop", "Đã bắt đầu phiên mới")
 					end)
 				end kitcetHopReportInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
+				do local function kitcetHopTabInit()
+				-- ===== KIT_CET: tab Hop – gom nút bật của mọi chức năng nhảy server về 1 chỗ =====
+					local tab = controls.hop
+					if not tab then return end
+					local syncing = false
+					local mirrors = {} -- { api, get = function() return giá trị thật end, kind }
+
+					-- Công tắc "bản sao": bấm ở đây = bấm nút gốc; nút gốc đổi thì bản sao tự đổi theo
+					local function mirrorSwitch(folder, title, originalName, getter)
+						local api = folder.AddSwitch(title, function(n)
+							if syncing then return end
+							local original = controls[originalName]
+							if original then
+								syncing = true
+								pcall(original.Set, n)
+								syncing = false
+							end
+						end)
+						table.insert(mirrors, { api = api, get = getter, last = nil })
+						return api
+					end
+
+					local function mirrorRole(folder, title, getter, setRole)
+						local names = { Off = "Tắt", Scout = "Scout (alt đi dò)", Main = "Main (acc chính)" }
+						local back = {}
+						for k, v in pairs(names) do back[v] = k end
+						local api = folder.AddDropdown(title, { names.Off, names.Scout, names.Main }, nil, function(value)
+							if syncing then return end
+							local role = back[value] or "Off"
+							if role ~= getter() and setRole then setRole(role) end
+						end)
+						table.insert(mirrors, { api = api, get = function() return names[getter()] or names.Off end, last = nil })
+						return api
+					end
+
+					-- 1 acc tự nhảy
+					local solo = tab.AddFolder("Hop 1 acc (tự dò, tự làm)")
+					mirrorSwitch(solo, "Vicious Server Hop", "Vicious Server Hop", function() return cfg.combat.vicioushop == true end)
+					local vicLabel = solo.AddLabel("Vicious Hop: tắt")
+					mirrorSwitch(solo, "Sprout Server Hop", "Sprout Server Hop", function() return cfg.sprouts.hop == true end)
+					local sproutLabel = solo.AddLabel("Sprout Hop: tắt")
+					local tip = solo.AddLabel("1 acc: nên để KIT_CET trong autoexec để tự chạy lại sau mỗi lần nhảy.")
+					pcall(function() tip.TextWrapped = true; tip.Size = UDim2.new(1, 0, 0, 30) end)
+
+					-- Nhiều acc: alt dò, acc chính vào
+					local team = tab.AddFolder("Hop nhiều acc (alt dò, main vào)", true)
+					mirrorRole(team, "Vic Scout", function() return cfg.vicscout and cfg.vicscout.role or "Off" end, state.kitcetScoutSetRole)
+					mirrorRole(team, "Sprout Scout", function() return cfg.sproutscout and cfg.sproutscout.role or "Off" end, state.kitcetSproutSetRole)
+					local teamTip = team.AddLabel("Acc phụ chọn Scout, acc chính chọn Main. Cùng máy báo qua file, khác máy cần Discord Control. Đừng để 1 acc phụ Scout cả 2.")
+					pcall(function() teamTip.TextWrapped = true; teamTip.Size = UDim2.new(1, 0, 0, 44) end)
+
+					-- Báo cáo
+					local reportFolder = tab.AddFolder("Báo cáo Hop", true)
+					if type(cfg.kchop) == "table" then
+						reportFolder.AddSwitch("Báo cáo Hop mỗi giờ", nil, "kchop", "enabled")
+						reportFolder.AddSlider("Báo cáo mỗi (phút)", nil, 15, 180, "kchop", "interval", { Left = true })
+					end
+					reportFolder.AddButton("Gửi báo cáo ngay", function()
+						if state.kcHopReportSend then task.spawn(state.kcHopReportSend) end
+					end)
+
+					-- Đồng bộ hiển thị với nút gốc + trạng thái mỗi giây
+					task.spawn(function()
+						while not state.stop do
+							for _, m in ipairs(mirrors) do
+								local ok, v = pcall(m.get)
+								if ok and v ~= m.last then
+									m.last = v
+									syncing = true
+									pcall(m.api.Set, v)
+									syncing = false
+								end
+							end
+							pcall(function()
+								vicLabel.Text = cfg.combat.vicioushop and (state.viciousHop and state.viciousHop.statusText ~= "" and state.viciousHop.statusText or "Vicious Hop: đang chạy") or "Vicious Hop: tắt"
+								sproutLabel.Text = cfg.sprouts.hop and (state.sproutHop and state.sproutHop.statusText ~= "" and state.sproutHop.statusText or "Sprout Hop: đang chạy") or "Sprout Hop: tắt"
+							end)
+							task.wait(1)
+						end
+					end)
+				end kitcetHopTabInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
