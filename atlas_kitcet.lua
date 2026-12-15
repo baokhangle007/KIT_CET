@@ -81396,6 +81396,85 @@ Are you sure you want to enable it?]])
 					end)
 				end kitcetPingHopInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
+				do local function kitcetScheduleInit()
+				-- ===== KIT_CET: Hẹn giờ – tự bật/tắt chức năng theo giờ + tự thoát game sau N giờ =====
+					if type(cfg.kcsched) ~= "table" then cfg.kcsched = {} end
+					local o = cfg.kcsched
+					local ITEMS = {
+						{ key = "vichop", control = "Vicious Server Hop", label = "Vicious Server Hop", from = 22, to = 6 },
+						{ key = "sprouthop", control = "Sprout Server Hop", label = "Sprout Server Hop", from = 22, to = 6 },
+						{ key = "super", control = "Super Anti Lag", label = "Super Anti Lag", from = 0, to = 8 },
+						{ key = "rbc", control = "Auto RBC", label = "Auto RBC", from = 8, to = 12 },
+					}
+					for _, it in ipairs(ITEMS) do
+						if o[it.key] == nil then o[it.key] = false end
+						if o[it.key .. "from"] == nil then o[it.key .. "from"] = it.from end
+						if o[it.key .. "to"] == nil then o[it.key .. "to"] = it.to end
+					end
+					if o.stopafter == nil then o.stopafter = 0 end
+
+					-- Trong khung giờ [from, to) – qua nửa đêm cũng được (vd 22 -> 6)
+					local function inWindow(h, from, to)
+						from, to = tonumber(from) or 0, tonumber(to) or 0
+						if from == to then return true end
+						if from < to then return h >= from and h < to end
+						return h >= from or h < to
+					end
+
+					local home = controls.home
+					if not home then return end
+					local folder = home.AddFolder("Hẹn giờ (KIT_CET)", true)
+					for _, it in ipairs(ITEMS) do
+						folder.AddSwitch("Hẹn giờ " .. it.label, nil, "kcsched", it.key, { Tooltip = "Trong khung giờ thì tự BẬT, ngoài khung thì tự TẮT.\nGiờ theo đồng hồ máy bạn. Từ = Đến nghĩa là bật cả ngày." })
+						folder.AddSlider(it.label .. " từ (giờ)", nil, 0, 23, "kcsched", it.key .. "from", { Left = true })
+						folder.AddSlider(it.label .. " đến (giờ)", nil, 0, 23, "kcsched", it.key .. "to", { Left = true })
+					end
+					folder.AddSlider("Tự thoát game sau (giờ, 0 = tắt)", nil, 0, 48, "kcsched", "stopafter", { Left = true })
+					local statusLabel = folder.AddLabel("Hẹn giờ: –")
+					pcall(function() statusLabel.TextWrapped = true; statusLabel.Size = UDim2.new(1, 0, 0, 30) end)
+
+					local lastDesired = {}
+					local started = os.clock()
+					task.spawn(function()
+						task.wait(10) -- đợi menu và config nạp xong
+						while not state.stop do
+							pcall(function()
+								local h = tonumber(os.date("%H")) or 0
+								local parts = {}
+								for _, it in ipairs(ITEMS) do
+									if o[it.key] then
+										local want = inWindow(h, o[it.key .. "from"], o[it.key .. "to"])
+										-- chỉ đổi khi vừa sang khung giờ mới, để bạn vẫn bật/tắt tay được giữa chừng
+										if lastDesired[it.key] ~= want then
+											lastDesired[it.key] = want
+											local c = controls[it.control]
+											if c then
+												pcall(c.Set, want)
+												if state.kitcetDcPost then pcall(state.kitcetDcPost, "⏰ Hẹn giờ: " .. (want and "BẬT " or "TẮT ") .. it.label) end
+											end
+										end
+										table.insert(parts, it.label .. " " .. (want and "BẬT" or "TẮT"))
+									else
+										lastDesired[it.key] = nil
+									end
+								end
+								local stopH = tonumber(o.stopafter) or 0
+								local left = stopH > 0 and (stopH * 3600 - (os.clock() - started)) or nil
+								statusLabel.Text = (#parts > 0 and table.concat(parts, " · ") or "Chưa hẹn giờ gì")
+									.. (left and string.format(" · thoát sau %dh%02dm", math.floor(left / 3600), math.floor(left % 3600 / 60)) or "")
+								if left and left <= 0 then
+									if state.kitcetDcPost then pcall(state.kitcetDcPost, "⏰ Hết " .. stopH .. " giờ, tự thoát game") end
+									saveConfig(true)
+									cfg.misc.autorejoin2 = false -- không tự vào lại (chỉ trong bộ nhớ, config vẫn giữ)
+									task.wait(2)
+									localPlayer:Kick("KIT_CET: hết giờ hẹn (" .. stopH .. " giờ)")
+								end
+							end)
+							task.wait(30)
+						end
+					end)
+				end kitcetScheduleInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
 				local now2 = nil
