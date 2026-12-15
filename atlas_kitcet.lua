@@ -77321,7 +77321,8 @@ more accurate dodging]],
 				-- ===== KIT_CET: Thống kê RBC + báo Discord + phát hiện kẹt round =====
 					if type(cfg.kcrbc) ~= "table" then cfg.kcrbc = {} end
 					local s = cfg.kcrbc
-					for k, v in pairs({ runs = 0, best = 0, totalRounds = 0, totalTime = 0, stuckmin = 8, stuckquit = false, report = true, last = "chưa có" }) do
+					if not s.offv1 then s.report = false; s.offv1 = true end -- KIT_CET: mặc định tắt
+					for k, v in pairs({ runs = 0, best = 0, totalRounds = 0, totalTime = 0, stuckmin = 8, stuckquit = false, report = false, last = "chưa có" }) do
 						if s[k] == nil then s[k] = v end
 					end
 					local DRIVES = { "Blue", "Red", "White", "Glitched" }
@@ -81215,10 +81216,11 @@ Are you sure you want to enable it?]])
 				-- Mỗi lần nhảy server script chạy lại từ đầu, nên số liệu cả phiên lưu trong file trên máy.
 					if type(cfg.kchop) ~= "table" then cfg.kchop = {} end
 					local opt = cfg.kchop
-					if opt.enabled == nil then opt.enabled = true end
+					if not opt.offv1 then opt.enabled = false; opt.rare = false; opt.offv1 = true end -- KIT_CET: mặc định tắt
+					if opt.enabled == nil then opt.enabled = false end
 					if opt.interval == nil then opt.interval = 60 end
 					if opt.autoreload == nil then opt.autoreload = true end
-					if opt.rare == nil then opt.rare = true end
+					if opt.rare == nil then opt.rare = false end
 					_G.KitcetCfgRef = cfg
 					local FILE = "kitcet_hopreport_" .. localPlayer.UserId .. ".json"
 					local RARITIES = { "Epic+", "Gummy", "Moon", "Rare", "Basic" }
@@ -81701,7 +81703,7 @@ Are you sure you want to enable it?]])
 				do local function kitcetAmuletInit()
 				-- ===== KIT_CET: Bảng amulet – không tự bấm No khi bạn đang chọn, nút bấm Yes/No hộ, mở khoá chuột =====
 					if type(cfg.kcamulet) ~= "table" then cfg.kcamulet = {} end
-					if cfg.kcamulet.unlockmouse == nil then cfg.kcamulet.unlockmouse = true end
+					if cfg.kcamulet.unlockmouse == nil then cfg.kcamulet.unlockmouse = false end
 					local sg = localPlayer.PlayerGui:WaitForChild("ScreenGui")
 					local function fire(btn)
 						if not btn then return end
