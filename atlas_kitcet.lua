@@ -70706,7 +70706,7 @@ end
 			end
 		end,
 	}
-	-- KIT_CET: lộ trình Progression riêng (mặc định), lộ trình gốc Atlas giữ ở remoteData.atlasDefault
+	-- KIT_CET: lộ trình riêng, dùng khi tab Progression > Target Build = "KIT_CET"
 	remoteData.atlasDefault = remoteData.default
 	remoteData.kitcetRoute = {
 		{ Type = "Codes", Data = { "38217", "BeesBuzz123", "BopMaster", "Connoisseur", "Crawlers", "777", "Nectar", "Roof", "Wax" } },
@@ -70729,7 +70729,7 @@ end
 			Craft = true,
 		},
 	}
-	remoteData.default = remoteData.kitcetRoute
+	-- (lộ trình KIT_CET chọn ở tab Progression > Target Build = KIT_CET)
 
 do
     local builder = {status = "Create a route or continue using your existing route."}
@@ -70880,6 +70880,11 @@ do
 
     function builder:Route(progression)
         local config = self:Config()
+        if cfg.progression and cfg.progression.targetbuild == "KIT_CET" and (not config.enabled or #config.steps == 0) then
+            self.farmField = nil
+            self:Status("KIT_CET route active (forward order)")
+            return progression.kitcetRoute
+        end
         if not config.enabled then
             self.farmField = nil
             if cfg.progression and cfg.progression.autoplaybook and cfg.progression.targetbuild == "Blue" and cfg.progression.pbpurchase then
@@ -76145,7 +76150,7 @@ which bees and get all 3 targets if
 do
     local pb = state.bluePlaybook
     local pbFolder = controls.progression.AddFolder("Build Profile & Playbook")
-    pbFolder.AddDropdown("Target Build", { "Custom", "Blue" }, nil, function()
+    pbFolder.AddDropdown("Target Build", { "Custom", "Blue", "KIT_CET" }, nil, function()
         pb:EvaluateAsync(true)
     end, "progression", "targetbuild")
     pbFolder.AddSwitch("Auto Playbook", function(enabled)
@@ -76355,7 +76360,7 @@ do
     end)
     local copyRouteBtn = button(host, ui.Tr("Copy existing route"), UDim2.new(0.5, 3, 0, 590), UDim2.new(0.5, -3, 0, 28), function()
         local steps = builder:Config().steps
-        local sourceRoute = cfg.toys.route or ((cfg.progression and cfg.progression.targetbuild == "Blue") and remoteData.blueRoute or remoteData.default)
+        local sourceRoute = (cfg.progression and cfg.progression.targetbuild == "KIT_CET") and remoteData.kitcetRoute or cfg.toys.route or ((cfg.progression and cfg.progression.targetbuild == "Blue") and remoteData.blueRoute or remoteData.default)
         local deferredBees = {}
         for _, row in ipairs(sourceRoute) do
             if row.Type == "Bees" then
@@ -76530,20 +76535,6 @@ end
 				saveConfig()
 			end, 90)
 
-			Progression.AddButton("Lộ trình KIT_CET", function()
-				cfg.toys.route = HttpService:JSONDecode(HttpService:JSONEncode(remoteData.kitcetRoute))
-				remoteData.time = nil
-				saveConfig()
-				local rb = cfg.toys.routebuilder
-				ui.Notify("Auto Progression", (type(rb) == "table" and rb.enabled) and "Đã chọn lộ trình KIT_CET (tắt Route Builder để dùng)" or "Đã chọn lộ trình KIT_CET")
-			end, 95)
-
-			Progression.AddButton("Lộ trình gốc Atlas", function()
-				cfg.toys.route = HttpService:JSONDecode(HttpService:JSONEncode(remoteData.atlasDefault))
-				remoteData.time = nil
-				saveConfig()
-				ui.Notify("Auto Progression", "Đã chọn lộ trình gốc Atlas")
-			end, 95)
 
 			do local function kitcetBlenderQueueInit()
 			-- ===== KIT_CET: Hàng chờ Blender – xếp nhiều món, mỗi món một số lượng, tự xay lần lượt =====
