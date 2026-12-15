@@ -79212,12 +79212,14 @@ Are you sure you want to enable it?]])
 				local superLagKill = {
 					ParticleEmitter = true, Trail = true, Beam = true, Smoke = true,
 					Fire = true, Sparkles = true, SurfaceAppearance = true,
+					-- KIT_CET: đèn và viền sáng cũng tốn GPU
+					PointLight = true, SpotLight = true, SurfaceLight = true, Highlight = true,
 				}
 
 				-- Những vùng macro cần đọc: hoa, hạt hiệu ứng field, token, lửa, máy in sticker, tổ
 				local function superLagBuildKeep()
 					local keep = {}
-					for _, name in ipairs({ "Flowers", "Particles", "Collectibles", "PlayerFlames" }) do
+					for _, name in ipairs({ "Flowers", "Particles", "Collectibles", "PlayerFlames", "Sprouts", "Happenings", "Monsters" }) do
 						local folder = workspace:FindFirstChild(name)
 						if folder then table.insert(keep, folder) end
 					end
@@ -79273,6 +79275,11 @@ Are you sure you want to enable it?]])
 							-- Ultra: mọi vật thành nhựa trơn (bỏ vật liệu cỏ, gỗ, đá… tốn GPU/RAM)
 							inst.Material = Enum.Material.SmoothPlastic
 							pcall(function() inst.MaterialVariant = "" end)
+							-- KIT_CET: tô cả map một màu xám (trừ nhân vật / quái / tổ / token / hoa / sprout)
+							local model = inst:FindFirstAncestorOfClass("Model")
+							if not (model and model:FindFirstChildOfClass("Humanoid")) and not (workspace:FindFirstChild("Honeycombs") and inst:IsDescendantOf(workspace.Honeycombs)) then
+								inst.Color = Color3.fromRGB(110, 110, 110)
+							end
 						end
 					end
 				end
@@ -79280,6 +79287,11 @@ Are you sure you want to enable it?]])
 				-- Ultra: ánh sáng + nước ở mức thấp nhất
 				local function superLagUltraWorld()
 					if not cfg.antilag.superultra then return end
+					-- KIT_CET: hạ chất lượng đồ hoạ của Roblox xuống mức 1 (nhẹ nhất)
+					pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+					pcall(function() UserSettings():GetService("UserGameSettings").SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1 end)
+					pcall(function() settings().Rendering.EagerBulkExecution = false end)
+					pcall(function() Lighting.FogEnd = 100000; Lighting.Brightness = 1; Lighting.ShadowSoftness = 0 end)
 					pcall(function() Lighting.GlobalShadows = false end)
 					pcall(function() Lighting.EnvironmentDiffuseScale = 0; Lighting.EnvironmentSpecularScale = 0 end)
 					pcall(function() if sethiddenproperty then sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility) end end)
@@ -79613,6 +79625,24 @@ Are you sure you want to enable it?]])
 						end
 					end
 				end, "antilag", "supermute", { Tooltip = "Tắt tiếng mọi âm thanh trong game khi bật Super (đỡ tốn CPU).\nTắt Super là âm thanh trở lại." })
+				-- KIT_CET: 1 nút bật mọi chế độ giảm lag (giữ token hiện để farm bình thường)
+				antiLagFolder.AddButton("Giảm lag hết cỡ (bật tất cả)", function()
+					local function findCtl(name)
+						if controls[name] and controls[name].Set then return controls[name] end
+						local e = _G.KitcetCtl and _G.KitcetCtl[string.lower(name)]
+						return e and e.api
+					end
+					local function on(name) local c = findCtl(name) if c then pcall(c.Set, true) end end
+					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Precise Targets", "Hide Marks", "Hide Bees", "Destroy Balloons", "Destroy Textures", "Destroy Decorations", "Hide Other Players", "Super Anti Lag", "Super Remove Flowers", "Ultra (đồ hoạ thấp nhất)", "Tắt âm thanh" }) do
+						on(name)
+						task.wait()
+					end
+					pcall(function() controls["Super Lag FPS"].Set(20) end)
+					pcall(function() controls["Super Lag View Distance"].Set(100) end)
+					local bg = findCtl("FPS khi rời cửa sổ Roblox")
+					if bg then pcall(bg.Set, 5) end
+					ui.Notify("Giảm lag hết cỡ", "Đã bật mọi chế độ giảm lag, FPS 20, tầm nhìn 100, đồ hoạ mức thấp nhất.\nVẫn còn lag thì bật thêm \"Disable 3D Rendering\" (tắt hình hoàn toàn).")
+				end)
 				antiLagFolder.AddSlider("FPS khi rời cửa sổ Roblox", function() superLagApplyFocus() end, 3, 30, "antilag", "superbgfps", { Left = true })
 				antiLagFolder.AddSlider("Tự bật khi RAM quá (MB, 0 = tắt)", nil, 0, 6000, "antilag", "superautoram", { Left = true })
 
