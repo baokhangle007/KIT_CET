@@ -79874,6 +79874,7 @@ Are you sure you want to enable it?]])
 						"`!rbc [on|off]` – xem round/thống kê RBC hoặc bật/tắt Auto RBC",
 						"`!sprout scout|main|off` – Sprout Scout: alt dò Sprout, main vào farm",
 						"`!baocao` – gửi báo cáo Hop ngay | `!vichop on|off` / `!sprouthop on|off` – Hop 1 acc",
+						"`!server` – xem server + link vào | `!join <JobId>` – vào đúng server đó",
 						"`!errors` – xem 10 lỗi gần nhất của script",
 						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
 						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
@@ -79892,7 +79893,19 @@ Are you sure you want to enable it?]])
 
 					local dcCommands = {}
 
-					dcCommands.help = function() dcSend(DC_HELP) end
+					dcCommands.help = function()
+						-- chia thành nhiều tin (Discord giới hạn 2000 ký tự/tin)
+						local chunk = ""
+						for line in string.gmatch(DC_HELP, "[^\n]+") do
+							if #chunk + #line + 1 > 1700 then
+								dcSend(chunk)
+								chunk = ""
+								task.wait(0.5)
+							end
+							chunk = chunk == "" and line or (chunk .. "\n" .. line)
+						end
+						if chunk ~= "" then dcSend(chunk) end
+					end
 					dcCommands.ping = function() dcSend("🟢 Online") end
 					dcCommands.status = function() dcSend("\n" .. dcStatusText()) end
 					dcCommands.report = dcCommands.status
@@ -80189,6 +80202,23 @@ Are you sure you want to enable it?]])
 							if entry then return dcSend(dcTypeInto(entry, table.concat(args, " ", i + 1))) end
 						end
 						dcSend("Không tìm thấy ô nhập đó, gõ `!list <từ khoá>` để tìm")
+					end
+
+					dcCommands.server = function()
+						local players = #game:GetService("Players"):GetPlayers()
+						local link = "https://www.roblox.com/games/start?placeId=" .. game.PlaceId .. "&gameInstanceId=" .. game.JobId
+						dcSend("🖥️ Server: `" .. game.JobId .. "` · " .. players .. " người\nVào cùng server: " .. link .. "\nAcc khác vào theo: `!acc <tên> join " .. game.JobId .. "`")
+					end
+					dcCommands.join = function(args)
+						local jobId = args[1] and string.match(args[1], "[%w%-]+")
+						if not jobId or #jobId < 30 then return dcSend("Dùng: `!join <JobId>` (lấy JobId bằng `!server`)") end
+						if jobId == game.JobId then return dcSend("Đang ở server đó rồi") end
+						dcSend("🚀 Đang vào server `" .. jobId .. "`…")
+						saveConfig(true)
+						pcall(_G.KitcetQueueSelf)
+						task.wait(1)
+						local ok, err = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, jobId, localPlayer) end)
+						if not ok then dcSend("Không vào được: " .. tostring(err)) end
 					end
 
 					-- báo cáo Hop (không dùng tên "hop": "!hop" là lệnh đổi server có sẵn)
