@@ -79626,7 +79626,14 @@ Are you sure you want to enable it?]])
 					end
 				end, "antilag", "supermute", { Tooltip = "Tắt tiếng mọi âm thanh trong game khi bật Super (đỡ tốn CPU).\nTắt Super là âm thanh trở lại." })
 				-- KIT_CET: 1 nút bật mọi chế độ giảm lag (giữ token hiện để farm bình thường)
-				antiLagFolder.AddButton("Giảm lag hết cỡ (bật tất cả)", function()
+				local maxLagFn
+				antiLagFolder.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
+				do -- KIT_CET: để nút ở tab Home cho dễ thấy
+					local homeLag = controls.home.AddFolder("Giảm Lag (KIT_CET)", true)
+					homeLag.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
+					homeLag.AddLabel("Chỉnh chi tiết: tab Debug > mục Anti Lag")
+				end
+				maxLagFn = function()
 					local function findCtl(name)
 						if controls[name] and controls[name].Set then return controls[name] end
 						local e = _G.KitcetCtl and _G.KitcetCtl[string.lower(name)]
@@ -79642,7 +79649,7 @@ Are you sure you want to enable it?]])
 					local bg = findCtl("FPS khi rời cửa sổ Roblox")
 					if bg then pcall(bg.Set, 5) end
 					ui.Notify("Giảm lag hết cỡ", "Đã bật mọi chế độ giảm lag, FPS 20, tầm nhìn 100, đồ hoạ mức thấp nhất.\nVẫn còn lag thì bật thêm \"Disable 3D Rendering\" (tắt hình hoàn toàn).")
-				end)
+				end
 				antiLagFolder.AddSlider("FPS khi rời cửa sổ Roblox", function() superLagApplyFocus() end, 3, 30, "antilag", "superbgfps", { Left = true })
 				antiLagFolder.AddSlider("Tự bật khi RAM quá (MB, 0 = tắt)", nil, 0, 6000, "antilag", "superautoram", { Left = true })
 
