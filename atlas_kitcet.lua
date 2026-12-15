@@ -71351,10 +71351,23 @@ do
         local ok, err = pcall(function()
             goTo(action.toy.Platform.Position, action.name)
             if state.stop or cfg.progression.amuletprogression ~= true then return end
-            if distanceTo(action.toy.Platform.Position, true) > 12 then return end
+            if distanceTo(action.toy.Platform.Position, true) > 12 then
+                -- KIT_CET: goTo dừng hơi xa bục thì đi bộ lại gần (trước đây return mãi -> đứng im)
+                pcall(function() walkTo(action.toy.Platform.Position, true, 4) end)
+                task.wait(0.5)
+                if distanceTo(action.toy.Platform.Position, true) > 20 then
+                    self:Status("Không tới được " .. action.name .. ", thử lại sau")
+                    self.nextCheck = os.clock() + 30
+                    return
+                end
+            end
             gameApi:CacheUpdate()
             local ready, reason = self:Ready(action.toy, gameApi:Cache())
-            if not ready then self:Status(reason); return end
+            if not ready then
+                self:Status(reason)
+                self.nextCheck = os.clock() + 60 -- KIT_CET: chưa đủ điều kiện thì đừng chạy tới chạy lui mỗi 5 giây
+                return
+            end
             local pending = {kind = action.kind, tier = action.tier, expected = action.expected, started = os.time()}
             ledger.pending = pending
             if action.kind == "Star" then ledger.star[action.tier] = true end
