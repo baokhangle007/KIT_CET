@@ -1394,7 +1394,22 @@ gameApi.Cache = function(api, ...)
 end
 
 gameApi.CacheUpdate = function(api, ...)
-	return secureCall(api.ClientStatCache.Update, nil, ...)
+	-- KIT_CET: game có lúc không trả lời -> trước đây đứng chờ mãi (đứng im sau khi mua đồ/slot).
+	-- Giờ chờ tối đa 4 giây, quá thì dùng dữ liệu cũ và đi tiếp.
+	local args = table.pack(...)
+	local done, result = false, nil
+	task.spawn(function()
+		local ok, r = pcall(function() return secureCall(api.ClientStatCache.Update, nil, table.unpack(args, 1, args.n)) end)
+		if ok then result = r end
+		done = true
+	end)
+	local t0 = os.clock()
+	while not done and os.clock() - t0 < 4 do task.wait() end
+	if not done then
+		api.kcSlowUpdates = (api.kcSlowUpdates or 0) + 1
+		if api.kcSlowUpdates <= 3 then warn("[KIT_CET] CacheUpdate quá 4 giây, dùng dữ liệu cũ") end
+	end
+	return result
 end
 
 gameApi.CacheSet = function(api, ...)
