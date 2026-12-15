@@ -73249,7 +73249,7 @@ do
    syncSwitch("Autofarm", true, cfg.autofarm, "enabled")
    syncSwitch("Farm Fireflies", not hasSSA, cfg.autofarm, "farmfireflies")
    -- Anti Lag (per user screenshot: all on except Hide Flowers, Disable 3D Rendering, Hide BSS UI)
-   syncSwitch("Hide Tokens", true, cfg.antilag, "tokens")
+   syncSwitch("Hide Tokens", false, cfg.antilag, "tokens") -- KIT_CET: giữ token hiện
    syncSwitch("Hide Particles", true, cfg.antilag, "particles")
    syncSwitch("Hide Precise Targets", true, cfg.antilag, "precise")
    syncSwitch("Hide Duped Tokens", true, cfg.antilag, "dupedtokens")
@@ -78478,6 +78478,8 @@ Are you sure you want to enable it?]])
 
 				Debug.Toggle(true)
 
+				-- KIT_CET: tắt Hide Tokens một lần cho mọi acc (token hiện lại, nhặt token theo cách thường)
+				if not cfg.antilag.tokensoffv1 then cfg.antilag.tokens = false; cfg.antilag.tokensoffv1 = true; pcall(saveConfig) end
 				controls["Hide Tokens"] = antiLagFolder.AddSwitch("Hide Tokens", function(n)
 					if n then
 						local n, p = pcall(function()
@@ -78525,7 +78527,7 @@ Are you sure you want to enable it?]])
 							ui.Notify("Hide Tokens", "Failed to hook function:\n" .. tostring(p))
 						end
 					end
-				end, "antilag", "tokens", { Hook = true })
+				end, "antilag", "tokens", { Hook = true, Tooltip = "Ẩn token cho đỡ lag. Tắt rồi phải vào lại game token mới hiện lại." })
 
 				controls["Hide Particles"] = antiLagFolder.AddSwitch("Hide Particles", function(n)
 					if n then
