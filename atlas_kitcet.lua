@@ -79213,8 +79213,8 @@ Are you sure you want to enable it?]])
 				local superLagKill = {
 					ParticleEmitter = true, Trail = true, Beam = true, Smoke = true,
 					Fire = true, Sparkles = true, SurfaceAppearance = true,
-					-- KIT_CET: đèn và viền sáng cũng tốn GPU
-					PointLight = true, SpotLight = true, SurfaceLight = true, Highlight = true,
+					-- KIT_CET: đèn cũng tốn GPU
+					PointLight = true, SpotLight = true, SurfaceLight = true,
 				}
 
 				-- Những vùng macro cần đọc: hoa, hạt hiệu ứng field, token, lửa, máy in sticker, tổ
@@ -79627,6 +79627,52 @@ Are you sure you want to enable it?]])
 					end
 				end, "antilag", "supermute", { Tooltip = "Tắt tiếng mọi âm thanh trong game khi bật Super (đỡ tốn CPU).\nTắt Super là âm thanh trở lại." })
 				-- KIT_CET: 1 nút bật mọi chế độ giảm lag (giữ token hiện để farm bình thường)
+				-- ===== KIT_CET: Xoá hết hiệu ứng (hạt, vệt sáng, khói, lửa, đèn, nổ, hậu kỳ màn hình) =====
+				do
+					local FX = { ParticleEmitter = true, Trail = true, Beam = true, Smoke = true, Fire = true, Sparkles = true,
+						PointLight = true, SpotLight = true, SurfaceLight = true }
+					local POST = { BlurEffect = true, BloomEffect = true, ColorCorrectionEffect = true, SunRaysEffect = true, DepthOfFieldEffect = true, Atmosphere = true }
+					local function fxKill(inst)
+						if not cfg or not cfg.antilag.noeffects then return end
+						local cls = inst.ClassName
+						if FX[cls] then
+							if inst.Name == "PuffshroomSpores" or inst:FindFirstAncestor("AtlasQOLMarker") then return end
+							pcall(function() inst:Destroy() end)
+						elseif cls == "Explosion" then
+							pcall(function() inst.Visible = false; inst.BlastPressure = 0 end)
+						elseif POST[cls] then
+							pcall(function() inst:Destroy() end)
+						end
+					end
+					local function fxOn()
+						connections:Cancel("kc_noeffects_ws")
+						connections:Cancel("kc_noeffects_light")
+						connections:Add("kc_noeffects_ws", workspace.DescendantAdded:Connect(fxKill))
+						connections:Add("kc_noeffects_light", Lighting.DescendantAdded:Connect(fxKill))
+						task.spawn(function()
+							for _, root in ipairs({ Lighting, workspace }) do
+								local list = root:GetDescendants()
+								for i = 1, #list do
+									if not cfg or not cfg.antilag.noeffects then return end
+									fxKill(list[i])
+									if i % 4000 == 0 then task.wait() end
+								end
+							end
+						end)
+						local hp = controls["Hide Particles"]
+						if hp and hp.Set and not cfg.antilag.particles then pcall(hp.Set, true) end
+					end
+					antiLagFolder.AddSwitch("Xoá hết hiệu ứng", function(enabled)
+						if enabled then
+							fxOn()
+						else
+							connections:Cancel("kc_noeffects_ws")
+							connections:Cancel("kc_noeffects_light")
+							ui.Notify("Xoá hết hiệu ứng", "Đã tắt. Hiệu ứng đã xoá sẽ trở lại khi vào lại game.")
+						end
+					end, "antilag", "noeffects", { Tooltip = "Xoá mọi hiệu ứng hình ảnh: hạt, vệt sáng, khói, lửa, đèn, nổ, làm mờ/đổi màu màn hình.\nTự bật Hide Particles. Farm vẫn chạy bình thường (token, hoa, bong bóng giữ nguyên)." })
+				end
+
 				local maxLagFn
 				antiLagFolder.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
 				maxLagFn = function()
@@ -79636,7 +79682,7 @@ Are you sure you want to enable it?]])
 						return e and e.api
 					end
 					local function on(name) local c = findCtl(name) if c then pcall(c.Set, true) end end
-					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Precise Targets", "Hide Marks", "Hide Bees", "Destroy Balloons", "Destroy Textures", "Destroy Decorations", "Hide Other Players", "Super Anti Lag", "Super Remove Flowers", "Ultra (đồ hoạ thấp nhất)", "Tắt âm thanh" }) do
+					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Precise Targets", "Hide Marks", "Hide Bees", "Destroy Balloons", "Destroy Textures", "Destroy Decorations", "Hide Other Players", "Super Anti Lag", "Super Remove Flowers", "Ultra (đồ hoạ thấp nhất)", "Tắt âm thanh", "Xoá hết hiệu ứng" }) do
 						on(name)
 						task.wait()
 					end
