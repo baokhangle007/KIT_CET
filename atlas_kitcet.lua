@@ -44252,7 +44252,21 @@ do
 				tracked.precisemark[stationData.Id] = true
 			end
 		end,
-		TokenSpawn = function(tokenData)
+		TokenSpawn = function(tokenData, alt)
+			-- KIT_CET: chịu được tên trường khác nhau giữa các bản game (Pos/Position/CFrame, Icon/Texture, Dur/Duration)
+			-- và kiểu gọi Spawn(self, data)
+			if type(alt) == "table" and (type(tokenData) ~= "table" or (tokenData.Pos == nil and tokenData.Position == nil and tokenData.CFrame == nil)) then tokenData = alt end
+			if type(tokenData) ~= "table" then return end
+			if typeof(tokenData.Pos) ~= "Vector3" then
+				local cf = tokenData.CFrame
+				tokenData.Pos = (typeof(tokenData.Position) == "Vector3" and tokenData.Position) or (typeof(cf) == "CFrame" and cf.Position) or (typeof(tokenData.Pos) == "CFrame" and tokenData.Pos.Position) or nil
+			end
+			if not tokenData.Pos then return end
+			if type(tokenData.Icon) ~= "string" then
+				local icon = tokenData.Texture or tokenData.Image or tokenData.Decal
+				tokenData.Icon = type(icon) == "string" and icon or ""
+			end
+			if type(tokenData.Dur) ~= "number" then tokenData.Dur = tonumber(tokenData.Duration or tokenData.Life or tokenData.Time) or 8 end
 			if not cfg.detected.fastraretween or not (not state.stop and not state.fasttween and not state.stopfasttween and not (not state.rares[string.match(tokenData.Icon, "%d+")] and (not state.rares.Sticker or not tokenData.Rainbow))) then
 				if tokenData.Icon ~= "rbxassetid://1629547638" then
 					local tokenEntry = { Name = true, Position = tokenData.Pos, Rainbow = tokenData.Rainbow, Icon = tokenData.Icon }
@@ -78476,7 +78490,11 @@ Are you sure you want to enable it?]])
 									if not ... or not tracked then
 										return P(...)
 									else
-										tokenFilter.TokenSpawn(...)
+										local ok, err = pcall(tokenFilter.TokenSpawn, ...)
+										if not ok and not state.kcTokenHookWarned then
+											state.kcTokenHookWarned = true
+											warn("[KIT_CET] Hide Tokens: không đọc được token mới: " .. tostring(err))
+										end
 									end
 								end)
 
