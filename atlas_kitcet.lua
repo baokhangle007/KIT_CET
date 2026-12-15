@@ -70185,6 +70185,11 @@ end
 						local gearReserve = 0 local gearReserveItem = nil
 						do local _r = progression:Route() for _, _ri in ipairs(_r) do if _ri.Type == "Purchase" then for _, _it in ipairs(type(_ri.Data) == "table" and _ri.Data or { _ri.Data }) do local _owned = false for _, _k in ipairs({ "Accessories", "Backpacks", "Collectors", "Sprinklers", "Parachutes" }) do for _, _o in pairs(playerData[_k] or {}) do if _o == _it then _owned = true break end end if _owned then break end end if not _owned then local _shop = nil for _, _ch in ipairs(workspace.Shops:GetChildren()) do local _items = _ch:FindFirstChild("Items") if _items and _items:FindFirstChild(_it) then _shop = _ch.Name break end end local _acc = _shop == "BasicShop" or (_shop == "ProShop" and state.bees >= 10) or (_shop == "Mountaintop" and state.bees >= 25) or (_shop == "DiamondMaskShop" and state.bees >= 15) or (_shop == "BlueHQ" and state.bluehq) or (_shop == "RedHQ" and state.redhq) or (_shop == "Petal Shop" and state.bees >= 35) or (_shop == "DapperPlanterShop" and state.bees >= 10) or (_shop == "BadgeBearersGuild" and state.bees >= 15) or (_shop == "MasterRoomShop" and state.bees >= 15) or (_shop == "CoconutShop" and state.bees >= 35) or (_shop == "GummyBearShop" and state.bees >= 15) or (_shop == "LavaShop" and cfg.vars.movement == "Tween") if _acc then local _grp = nil for _gk, _gl in pairs(progression.items) do if table.find(_gl, _it) then _grp = _gk break end end local _cat = _grp and progression:ResolveCategory(_grp, _it, playerData) or "Accessory" local _c = secureCall(gameApi.ItemPackages.GetCost, { Type = _it, Category = _cat }, playerData) local _cl = (type(_c) == "table" and not _c[1]) and { _c } or (_c or {}) local _matsOk = true for _, _cp in ipairs(_cl) do if _cp.Category ~= "Honey" and not secureCall(gameApi.ItemPackages.PlayerHas, _cp, playerData) and not ({ Gumdrops = true, Oil = true, Enzymes = true, Glue = true, RedExtract = true, BlueExtract = true, SoftWax = true, HardWax = true, SwirledWax = true, CausticWax = true, Turpentine = true })[_cp.Type] then _matsOk = false break end end if _matsOk then for _, _cp in ipairs(_cl) do if _cp.Category == "Honey" then gearReserve = _cp.Amount gearReserveItem = _it break end end end end end if gearReserve > 0 then break end end end if gearReserve > 0 then break end end end
 						local eggPrice = secureCall(gameApi.ItemPackages.GetCost, eggPackage, playerData).Amount or 0
+						-- KIT_CET: ưu tiên lấp ô trống trong tổ: đủ mật mua trứng là mua, không giữ mật cho đồ
+						if cfg.toys.eggfirst ~= false then gearReserve = 0 end
+						if eggPrice > localPlayer.CoreStats.Honey.Value then
+							state.kcEggWhy = "chờ đủ " .. tostring(eggPrice) .. " mật để mua trứng Basic"
+						end
 						if gearReserve > 0 and localPlayer.CoreStats.Honey.Value - eggPrice < gearReserve then logger.log("Progression: saving honey for gear before buying more eggs:", gearReserveItem, gearReserve) elseif gameApi:CanBuy(playerData, nil, eggPackage) then
 							logger.log("Buying basic eggs")
 							goTo(locations.BasicEggShop, "Basic Egg Shop")
@@ -76727,6 +76732,8 @@ end
 				remoteData.time = nil
 				if state.kcProgSkipMain and not state.kcProgSkipSync then state.kcProgSkipSync = true; pcall(state.kcProgSkipMain.Set, v); state.kcProgSkipSync = false end
 			end, "toys", "progskip", { Tooltip = "Bật: món nào chưa đủ mật/nguyên liệu thì bỏ qua, mua tiếp các món sau.\nTắt: mua đúng thứ tự, chờ đủ cho món trước." })
+			if cfg.toys.eggfirst == nil then cfg.toys.eggfirst = true end
+			Progression.AddSwitch("Ưu tiên mua trứng Basic cho ô trống", function() remoteData.time = nil end, "toys", "eggfirst", { Tooltip = "Bật: tổ còn ô trống và đủ mật là mua trứng Basic ấp ngay.\nTắt: giữ mật để mua món đồ tiếp theo trong lộ trình trước (cách cũ)." })
 			Progression.AddLabel("Lộ trình: Target Build ở tab Progression (KIT_CET / Blue / Custom).")
 			controls["Next Item"] = Progression.AddLabel("Next item: ?")
 			controls["Hive Slot"] = Progression.AddLabel("Next hive slot: 0?")
