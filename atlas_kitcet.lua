@@ -81885,7 +81885,7 @@ Are you sure you want to enable it?]])
 							task.wait(30)
 						end
 					end)
-				end kitcetScheduleInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local _ = kitcetScheduleInit end -- KIT_CET: đã bỏ mục Hẹn giờ (không gọi nữa); tách hàm riêng: tránh giới hạn 200 biến local của Luau
 				do local function kitcetAmuletInit()
 				-- ===== KIT_CET: Bảng amulet – không tự bấm No khi bạn đang chọn, nút bấm Yes/No hộ, mở khoá chuột =====
 					if type(cfg.kcamulet) ~= "table" then cfg.kcamulet = {} end
