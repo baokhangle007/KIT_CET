@@ -26,6 +26,13 @@ _G.KitcetQueueSelf = function()
 	if q then pcall(q, _G.KitcetReloadCode("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua")) end
 end
 
+-- KIT_CET: acc Scout chỉ đi dò, không cần đồ hoạ -> tự bật Super Anti Lag (tắt được bằng cfg.kchop.scoutsuper = false)
+_G.KitcetScoutSuper = function(cfgTable, controlsTable)
+	if not cfgTable or (cfgTable.kchop and cfgTable.kchop.scoutsuper == false) then return end
+	local c = controlsTable and controlsTable["Super Anti Lag"]
+	if c and not (cfgTable.antilag and cfgTable.antilag.super) then pcall(c.Set, true) end
+end
+
 -- Apply branding before the startup guard, including an already-running window.
 do
 	local titleText = "Kit Cét"
@@ -80808,6 +80815,7 @@ Are you sure you want to enable it?]])
 						pcall(function() scout.dropdown.SetValue(names[role]) end)
 						threads:Cancel("kitcet_vicscout")
 						if role == "Scout" then
+							pcall(_G.KitcetScoutSuper, cfg, controls)
 							threads:Add("kitcet_vicscout", scoutLoop)
 						elseif role == "Main" then
 							status("Main – chờ Scout báo Vicious")
@@ -81047,6 +81055,7 @@ Are you sure you want to enable it?]])
 						pcall(function() sc.dropdown.SetValue(names[role]) end)
 						threads:Cancel("kitcet_sproutscout")
 						if role == "Scout" then
+							pcall(_G.KitcetScoutSuper, cfg, controls)
 							threads:Add("kitcet_sproutscout", scoutLoop)
 						elseif role == "Main" then
 							status("Main – chờ Scout báo Sprout")
@@ -81361,6 +81370,10 @@ Are you sure you want to enable it?]])
 					local team = tab.AddFolder("Hop nhiều acc (alt dò, main vào)", true)
 					mirrorRole(team, "Vic Scout", function() return cfg.vicscout and cfg.vicscout.role or "Off" end, state.kitcetScoutSetRole)
 					mirrorRole(team, "Sprout Scout", function() return cfg.sproutscout and cfg.sproutscout.role or "Off" end, state.kitcetSproutSetRole)
+					if type(cfg.kchop) == "table" then
+						if cfg.kchop.scoutsuper == nil then cfg.kchop.scoutsuper = true end
+						team.AddSwitch("Scout tự bật Super Anti Lag", nil, "kchop", "scoutsuper", { Tooltip = "Acc phụ chọn Scout thì tự bật Super Anti Lag (đỡ tốn máy khi treo nhiều acc)." })
+					end
 					local teamTip = team.AddLabel("Acc phụ chọn Scout, acc chính chọn Main. Cùng máy báo qua file, khác máy cần Discord Control. Đừng để 1 acc phụ Scout cả 2.")
 					pcall(function() teamTip.TextWrapped = true; teamTip.Size = UDim2.new(1, 0, 0, 44) end)
 
