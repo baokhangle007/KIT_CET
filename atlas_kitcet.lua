@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.1" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v0.2" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -44673,6 +44673,15 @@ do
 			local text = rewardsPopUp.AmuletFrame.Title.Text
 			local amuletKind = cfg.amulet.ant and string.find(text, "Ant Amulet") ~= nil and "ant" or cfg.amulet.kb and string.find(text, "King Beetle Amulet") ~= nil and "kb" or cfg.amulet.rbc and string.find(text, "Cog Amulet") ~= nil and "rbc" or cfg.amulet.sb and string.find(text, "Stick Bug Amulet") ~= nil and "sb" or cfg.amulet.snail and string.find(text, "Shell Amulet") ~= nil and "snail"
 
+			if not amuletKind and state.kcPopupSince and os.clock() - state.kcPopupSince >= 20 then
+				-- KIT_CET: amulet không có quy tắc nào, bạn không chọn trong 20 giây -> giữ amulet cũ
+				local qbK = localPlayer.PlayerGui.ScreenGui:FindFirstChild("QuestionBox")
+				local tK = os.clock()
+				while rewardsPopUp.Visible and os.clock() - tK < 4 do
+					if qbK and qbK.Visible then input:pressButton(qbK.Box.NoButton, true, true) else input:pressButton(rewardsPopUp.NoButton, true, true) end
+				end
+				return
+			end
 			if not (not amuletKind or not cfg.amulet[amuletKind .. "2"] and not (not cfg.amulet[amuletKind .. "4"] or not string.find(text, cfg.amulet[amuletKind .. "3"]))) then
 				local noButton = rewardsPopUp.NoButton
 
@@ -44980,7 +44989,10 @@ do
 				if d:IsA("TextLabel") and (string.find(d.Text, "Ant Pass", 1, true) or string.find(d.Text, "Ant Challenge", 1, true)) then kcKeepQuestion = true break end
 			end
 		end)
-		if questionBox.Visible and not kcKeepQuestion and not (localPlayer.PlayerGui.ScreenGui.RewardsPopUp.Visible or (state and state.kcAmuletHold and os.clock() < state.kcAmuletHold)) then
+		local rpVis = localPlayer.PlayerGui.ScreenGui.RewardsPopUp.Visible
+		if rpVis then state.kcPopupSince = state.kcPopupSince or os.clock() else state.kcPopupSince = nil end
+		local rpUserTime = rpVis and os.clock() - (state.kcPopupSince or os.clock()) < 20 -- KIT_CET: 20 giây để bạn tự chọn
+		if questionBox.Visible and not kcKeepQuestion and not (rpUserTime or (state and state.kcAmuletHold and os.clock() < state.kcAmuletHold)) then
 			local noButton = questionBox.Box.NoButton
 
 			while questionBox.Visible do
@@ -71412,7 +71424,22 @@ do
     function progression:TryAccept()
         if state.stop or cfg.progression.amuletprogression ~= true then return false end
         local pending = self:Ledger().pending
-        if not pending then return false end
+        if not pending then
+            -- KIT_CET: không có lượt đang chờ (vd tự vào Ant Challenge) nhưng đang cần đúng loại amulet này -> vẫn nhận
+            local sg0 = localPlayer.PlayerGui:FindFirstChild("ScreenGui")
+            local pop0 = sg0 and sg0:FindFirstChild("RewardsPopUp")
+            local t0 = pop0 and pop0.Visible and pop0:FindFirstChild("AmuletFrame") and pop0.AmuletFrame:FindFirstChild("Title")
+            local owned0 = (gameApi:Cache() or {}).Amulets or {}
+            if t0 and cfg.progression.amuletant == true and not owned0.Ant and string.find(t0.Text, "Ant Amulet", 1, true) then
+                pending = { kind = "Ant", expected = "Ant Amulet", started = os.time() }
+                self:Ledger().pending = pending
+            elseif t0 and cfg.progression.amuletmoon == true and not owned0.Moon and string.find(t0.Text, "Moon Amulet", 1, true) then
+                pending = { kind = "Moon", expected = "Moon Amulet", started = os.time() }
+                self:Ledger().pending = pending
+            else
+                return false
+            end
+        end
         local playerGui = localPlayer:FindFirstChild("PlayerGui")
         local screen = playerGui and playerGui:FindFirstChild("ScreenGui")
         if not screen then return false end
