@@ -74237,7 +74237,7 @@ end
 	local sessionHoneyLabel = Home.AddLabel("Session Honey: 0?")
 	local honeyPerHourLabel = Home.AddLabel("Honey per Hour: 0?")
  state.dev.driveLabels={}
- for _,name in ipairs({"Glitched","Red","Blue","White"}) do state.dev.driveLabels[name]=Home.AddLabel(ui.Tr(name)..ui.Tr(" drives fed to Digital / hour: ")..ui.Tr("waiting")) end
+ -- KIT_CET: bỏ 4 dòng "drives fed to Digital / hour" ở tab Home
  -- Sampling starts in the Stats loop after the game API is ready.
 
 	local function refreshHomeStats()
