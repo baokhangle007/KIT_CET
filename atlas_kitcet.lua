@@ -7381,7 +7381,11 @@ end))
 		end
 
 		connections:Add("collectibles", workspace.Collectibles.ChildAdded:Connect(function(n)
-			local u = n.FrontDecal.Texture
+			-- KIT_CET: FrontDecal có thể tới chậm hơn token -> trước đây lỗi và token bị bỏ qua
+			local decal = n:FindFirstChild("FrontDecal") or n:WaitForChild("FrontDecal", 3)
+			if not tracked or not n.Parent then return end
+			if not decal then tracked.tokens[n] = true return end
+			local u = decal.Texture
 
 			if cfg.detected.fastraretween and not state.stop and not state.fasttween and not state.stopfasttween and (state.rares[string.match(u, "%d+")] or state.rares.Sticker and n:FindFirstChild("Spots")) then
 				v69(n.Position)
