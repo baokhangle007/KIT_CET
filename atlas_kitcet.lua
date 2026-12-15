@@ -69920,6 +69920,7 @@ end
 			end
 
 			progression.time = os.clock()
+			state.kcProgSetNext, state.kcProgWaitFirst = nil, nil
 			if refreshProgressionGates then refreshProgressionGates() end
 			local playerData = gameApi:Cache()
             if type(playerData) ~= "table" or type(playerData.Honeycomb) ~= "table" then return end
@@ -70554,11 +70555,28 @@ end
 								end
 
 								if not canAfford or (progression._purchaseFailAt and progression._purchaseFailAt[nextItem] and os.clock() - progression._purchaseFailAt[nextItem] < 120) or not (itemCategory == "Eggs" or itemCategory == "Parachute" or secureCall(gameApi.ItemPackages.CanPurchase, itemPackage, playerData)) then
-									if controls["Next Item"] then
-										state.legacyNextItem = nextItem
-										controls["Next Item"].Text = ui.Tr("Next item: ") .. nextItem
+									-- KIT_CET: ghi lý do đang chờ (thiếu mật / nguyên liệu / chưa đủ điều kiện)
+									local why = nil
+									for _, costPart in ipairs(costList) do
+										if costPart.Category == "Honey" and value < costPart.Amount then
+											why = "thiếu mật " .. tostring(costPart.Amount - value)
+										elseif costPart.Category ~= "Honey" and not secureCall(gameApi.ItemPackages.PlayerHas, costPart, playerData) then
+											why = "thiếu " .. tostring(costPart.Amount or 1) .. " " .. tostring(costPart.Type)
+										end
+										if why then break end
+									end
+									why = why or (canAfford and "chưa mua được (chờ 2 phút thử lại)" or "chưa đủ điều kiện")
+									if not state.kcProgWaitFirst then state.kcProgWaitFirst = nextItem .. " (" .. why .. ")" end
+									if controls["Next Item"] and not state.kcProgSetNext then
+										state.kcProgSetNext = true
+										state.legacyNextItem = nextItem .. " (" .. why .. ")"
+										controls["Next Item"].Text = ui.Tr("Next item: ") .. nextItem .. " (" .. why .. ")"
 									end
 									if planterPriority[nextItem] then
+										continue
+									end
+									if cfg.toys.progskip ~= false then
+										-- món này chưa mua được -> xem tiếp các món sau trong danh sách
 										continue
 									end
 									break
@@ -76248,6 +76266,11 @@ do
             if builder then builder.farmField = nil end
         end
     end, "toys", "prog")
+    if cfg.toys.progskip == nil then cfg.toys.progskip = true end
+    state.kcProgSkipMain = folder.AddSwitch("Mua món sau khi món trước chưa đủ", function(v)
+        remoteData.time = nil
+        if state.kcProgSkipToys and not state.kcProgSkipSync then state.kcProgSkipSync = true; pcall(state.kcProgSkipToys.Set, v); state.kcProgSkipSync = false end
+    end, "toys", "progskip", { Tooltip = "Bật: món nào chưa đủ mật/nguyên liệu thì bỏ qua, mua tiếp các món sau.\nTắt: mua đúng thứ tự, chờ đủ cho món trước mới mua món sau." })
     folder.AddButton("Auto-detect route", function()
         threads:Cancel("Route Detect")
         threads:Add("Route Detect", function()
@@ -76515,7 +76538,12 @@ end
 					state.kcProgSyncing = false
 				end
 			end, "toys", "prog")
-			Progression.AddLabel("Default route is blue.")
+			if cfg.toys.progskip == nil then cfg.toys.progskip = true end
+			state.kcProgSkipToys = Progression.AddSwitch("Mua món sau khi món trước chưa đủ", function(v)
+				remoteData.time = nil
+				if state.kcProgSkipMain and not state.kcProgSkipSync then state.kcProgSkipSync = true; pcall(state.kcProgSkipMain.Set, v); state.kcProgSkipSync = false end
+			end, "toys", "progskip", { Tooltip = "Bật: món nào chưa đủ mật/nguyên liệu thì bỏ qua, mua tiếp các món sau.\nTắt: mua đúng thứ tự, chờ đủ cho món trước." })
+			Progression.AddLabel("Lộ trình: Target Build ở tab Progression (KIT_CET / Blue / Custom).")
 			controls["Next Item"] = Progression.AddLabel("Next item: ?")
 			controls["Hive Slot"] = Progression.AddLabel("Next hive slot: 0?")
 			ui.OnLanguageChange(function()
