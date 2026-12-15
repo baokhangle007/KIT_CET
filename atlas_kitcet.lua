@@ -60603,6 +60603,17 @@ findPuffshroomCore = function(v118, v119, v120, onlyField)
 
 			local distance = distanceTo(PuffballTop.Position)
 
+			if cfg.kcpuff and cfg.kcpuff.enabled then
+				-- KIT_CET: ưu tiên độ hiếm theo điểm bạn đặt (0 = bỏ qua), cùng điểm thì level cao / gần hơn
+				local rk = tonumber(cfg.kcpuff[string.lower(tostring(puffRarity))]) or 0
+				if rk <= 0 then continue end
+				local b = bestPuffshroom
+				if not b or rk > (b.rk or 0) or (rk == (b.rk or 0) and ((cfg.puffshrooms.highlvlpriority and puffLevel > b.lvl) or ((not cfg.puffshrooms.highlvlpriority or puffLevel == b.lvl) and distance < b.d))) then
+					bestPuffshroom = { d = distance, rarity = puffRarity, lvl = puffLevel, v = k, rk = rk }
+				end
+				continue
+			end
+
 			if not bestPuffshroom then
 				bestPuffshroom = { d = distance, rarity = puffRarity, lvl = puffLevel, v = k }
 			elseif not (puffRarity ~= "Rare" or bestPuffshroom.rarity ~= "Common") then
@@ -68392,6 +68403,12 @@ end
 							beeName=state.rbcChoices:BeeName(text,beeName)
                             local v138 = rbc[string.lower(cfg.rbc.preset) .. "bees"][beeName]
                             if cfg.rbc.prioritybees[beeName] then v138=(v138 or 51)-1000 end
+                            do -- KIT_CET: ưu tiên bee theo từng round
+                                local kr = cfg.kcrbc and cfg.kcrbc.roundbees
+                                local rnum = kr and tonumber(string.match(rbc.challenge.MainFrame.RoundLabel.Text, "%d+"))
+                                local pick = rnum and kr[tostring(rnum)]
+                                if type(pick) == "table" and pick[beeName] then v138=(v138 or 51)-2000 end
+                            end
 							local hasBeequip = string.find(child.Text2.Text, "Beequip: None") == nil
 							local hasMutation = string.find(child.Text2.Text, "Mutation: None") == nil
 
@@ -70027,19 +70044,22 @@ end
 
 								task.wait(0.5)
 								local shapes = {
+									{ Category = "HiveSlot", Amount = 1 }, -- KIT_CET: giống gói dùng để hỏi giá, thử trước
 									{ Category = "HiveSlot", Type = "HiveSlot", Amount = 1 },
-									{ Category = "HiveSlot", Amount = 1 },
 									{ Category = "HiveSlot", Type = "Hive Slot", Amount = 1 },
 									{ Category = "HiveSlot", Type = "HiveSlots", Amount = 1 },
 								}
 
-								local shape = shapes[attempt] or shapes[1]
+								-- KIT_CET: lần thử bị kẹt chờ xác nhận thì lần sau đổi kiểu gói (trước đây luôn thử lại kiểu 1)
+								progression.slotShape = progression.slotShape or 0
+								local shape = shapes[((progression.slotShape + attempt - 1) % #shapes) + 1]
 								local cpOk, cp = pcall(secureCall, gameApi.ItemPackages.CanPurchase, shape, gameApi:Cache())
 
 								logger.log("Hive slot try", attempt, "Type", tostring(shape.Type), "CanPurchase", cpOk and tostring(cp) or "error", "distance", math.floor(distanceTo(destination)))
 								bought = progression:Purchase(shape)
 
 								if not bought and progression.pendingPurchase then
+									progression.slotShape = (progression.slotShape or 0) + 1
 									break
 								end
 
@@ -75155,6 +75175,16 @@ which bees and get all 3 targets if
 			end, "puffshrooms", "enabled")
 
 			Puffshrooms.AddSwitch("High Level Priority", nil, "puffshrooms", "highlvlpriority")
+			do -- KIT_CET: ưu tiên độ hiếm Puffshroom theo điểm
+				if type(cfg.kcpuff) ~= "table" then cfg.kcpuff = {} end
+				for k, v in pairs({ enabled = false, mythic = 5, legendary = 4, epic = 3, rare = 2, common = 1 }) do
+					if cfg.kcpuff[k] == nil then cfg.kcpuff[k] = v end
+				end
+				Puffshrooms.AddSwitch("Ưu tiên độ hiếm (KIT_CET)", nil, "kcpuff", "enabled", { Tooltip = "Chọn puffshroom theo điểm ưu tiên bên dưới: điểm cao farm trước, 0 = bỏ qua độ hiếm đó.\nCùng điểm thì theo High Level Priority / gần hơn." })
+				for _, rar in ipairs({ "Mythic", "Legendary", "Epic", "Rare", "Common" }) do
+					Puffshrooms.AddSlider("Điểm " .. rar .. " (0 = bỏ qua)", nil, 0, 5, "kcpuff", string.lower(rar), { Left = true })
+				end
+			end
 			Puffshrooms.AddSwitch("Maintain 100x Blessing", nil, "puffshrooms", "maintain")
 			Puffshrooms.AddSlider("Minimum Level", nil, 1, 30, "puffshrooms", "min", { Left = true })
 			Puffshrooms.AddSlider("Maximum Level", nil, 1, 30, "puffshrooms", "max", { Left = true })
@@ -76600,7 +76630,7 @@ end
 			-- ===== KIT_CET: Hàng chờ Blender – xếp nhiều món, mỗi món một số lượng, tự xay lần lượt =====
 				if type(cfg.blenderq) ~= "table" then cfg.blenderq = {} end
 				local q = cfg.blenderq
-				for key, value in pairs({ enabled = false, loop = false, tickets = false, list = {}, pick = "Red Extract" }) do
+				for key, value in pairs({ enabled = false, loop = false, tickets = false, keepstock = false, list = {}, pick = "Red Extract" }) do
 					if q[key] == nil then q[key] = value end
 				end
 				local MAX_PER_ORDER = 64
@@ -76616,7 +76646,16 @@ end
 				end
 				table.sort(displayList)
 
-				local function isDone(e) return (e.done or 0) >= (e.count or 1) end
+				-- KIT_CET Auto Blender: chế độ "giữ đủ số lượng" – số của mỗi món là số muốn có trong túi
+				local function have(item) local c = gameApi:Cache() return (type(c) == "table" and c.Eggs and tonumber(c.Eggs[item])) or 0 end
+				local function isDone(e)
+					if q.keepstock then return have(e.item) >= (e.count or 1) end
+					return (e.done or 0) >= (e.count or 1)
+				end
+				local function need(e)
+					if q.keepstock then return math.max(0, (e.count or 1) - have(e.item)) end
+					return (e.count or 1) - (e.done or 0)
+				end
 
 				-- Số lần xay tối đa đủ nguyên liệu (tìm nhị phân), kèm nguyên liệu thiếu nếu không đủ cho 1 lần
 				local function affordable(recipeKey, maxN, cache)
@@ -76682,6 +76721,11 @@ end
 					end
 
 					if not self:Next() then
+						if q.keepstock then
+							self.status = "Đủ số lượng tất cả các món, chờ dùng bớt"
+							setTimer("Blender", os.time() + 60)
+							return
+						end
 						if q.loop then
 							for _, e in ipairs(q.list) do e.done = 0 end
 							saveConfig()
@@ -76695,7 +76739,7 @@ end
 					local missingNames = {}
 					for _, e in ipairs(q.list) do
 						if not e.skip and not isDone(e) then
-							local remaining = math.min(e.count - (e.done or 0), MAX_PER_ORDER)
+							local remaining = math.min(need(e), MAX_PER_ORDER)
 							local n, missing = affordable(e.item, remaining, cache)
 							if n > 0 then
 								self.status = "Đặt xay " .. pretty(e.item) .. " x" .. n
@@ -76718,6 +76762,7 @@ end
 				-- ---------- Giao diện ----------
 				local folder = toys.AddFolder("Hàng chờ Blender (KIT_CET)")
 				folder.AddSwitch("Auto Blender Queue", nil, "blenderq", "enabled", { Tooltip = "Tự xay lần lượt các món trong hàng chờ khi đang farm.\nThiếu nguyên liệu xay được (Extract, Oil…) thì tự xay nguyên liệu trước." })
+				folder.AddSwitch("Auto Blender: giữ đủ số lượng", nil, "blenderq", "keepstock", { Tooltip = "Bật: số của mỗi món là số muốn LUÔN CÓ trong túi.\nDùng bớt (vd dùng Glue, Oil) thì tự xay bù cho đủ, chạy mãi không cần lặp.\nTắt: hàng chờ bình thường (xay đúng số đó rồi xong)." })
 				folder.AddSwitch("Loop Queue", nil, "blenderq", "loop", { Tooltip = "Xong hết thì làm lại từ đầu." })
 				folder.AddSwitch("Dùng Ticket tăng tốc", nil, "blenderq", "tickets")
 
@@ -77413,7 +77458,7 @@ more accurate dodging]],
 					if type(cfg.kcrbc) ~= "table" then cfg.kcrbc = {} end
 					local s = cfg.kcrbc
 					if not s.offv1 then s.report = false; s.offv1 = true end -- KIT_CET: mặc định tắt
-					for k, v in pairs({ runs = 0, best = 0, totalRounds = 0, totalTime = 0, stuckmin = 8, stuckquit = false, report = false, last = "chưa có" }) do
+					for k, v in pairs({ runs = 0, best = 0, totalRounds = 0, totalTime = 0, stuckmin = 8, stuckquit = false, report = false, last = "chưa có", rejoinafter = 0 }) do
 						if s[k] == nil then s[k] = v end
 					end
 					local DRIVES = { "Blue", "Red", "White", "Glitched" }
@@ -77515,6 +77560,7 @@ more accurate dodging]],
 					folder.AddSwitch("Báo kết quả RBC lên Discord", nil, "kcrbc", "report", { Tooltip = "Hết mỗi lượt: số round, thời gian, round lâu nhất, Drive nhận được.\nCần bật Discord Control (tab Webhook)." })
 					folder.AddSlider("Báo kẹt sau (phút, 0 = tắt)", nil, 0, 30, "kcrbc", "stuckmin", { Left = true })
 					folder.AddSwitch("Kẹt quá lâu thì tự kết thúc lượt", nil, "kcrbc", "stuckquit", { Tooltip = "Một round kéo dài quá số phút ở trên thì kết thúc lượt để nhận thưởng các round đã qua,\nrồi Auto RBC bắt đầu lượt mới." })
+					folder.AddSlider("Rejoin sau số round (0 = tắt)", nil, 0, 30, "kcrbc", "rejoinafter", { Left = true, Tooltip = "Qua đủ số round này thì kết thúc lượt (nhận thưởng) rồi vào lại game.\nNên bật \"Tự chạy lại sau khi nhảy\" ở tab Hop để script tự chạy lại." })
 					folder.AddButton("Reset thống kê RBC", function()
 						s.runs, s.best, s.totalRounds, s.totalTime, s.last = 0, 0, 0, 0, "chưa có"
 						saveConfig()
@@ -77534,6 +77580,20 @@ more accurate dodging]],
 									if r ~= live.round then
 										if live.round then live.times[live.round] = os.clock() - live.roundAt end
 										live.round, live.roundAt, live.warned = r, os.clock(), false
+									end
+									-- KIT_CET: đủ số round đã chọn -> kết thúc lượt nhận thưởng rồi vào lại game
+									if (tonumber(s.rejoinafter) or 0) > 0 and r > s.rejoinafter and not live.rejoining then
+										live.rejoining = true
+										post("🔁 RBC đã qua " .. s.rejoinafter .. " round, kết thúc lượt rồi vào lại game")
+										task.spawn(function()
+											pcall(function() gameApi:Event("RoboBearRoundEnd", true) end)
+											task.wait(15)
+											pcall(_G.KitcetQueueSelf)
+											local TS = game:GetService("TeleportService")
+											pcall(function() TS:Teleport(game.PlaceId, localPlayer) end)
+											task.wait(30)
+											live.rejoining = false
+										end)
 									end
 									local inRound = os.clock() - live.roundAt
 									if (s.stuckmin or 0) > 0 and inRound > s.stuckmin * 60 and not live.warned then
@@ -77565,6 +77625,53 @@ more accurate dodging]],
 						end
 					end)
 				end kitcetRbcStatsInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
+				do local function kitcetRbcRoundBeesInit()
+				-- ===== KIT_CET: Ưu tiên chọn bee theo từng round RBC =====
+					if type(cfg.kcrbc) ~= "table" then cfg.kcrbc = {} end
+					local s = cfg.kcrbc
+					if type(s.roundbees) ~= "table" then s.roundbees = {} end
+					if type(s.roundsel) ~= "string" then s.roundsel = "Round 1" end
+					if type(s.roundpick) ~= "table" then s.roundpick = {} end
+					local function copy(t) local o = {} for k, v in pairs(t or {}) do if v then o[k] = true end end return o end
+					local function selNum() return tonumber(string.match(s.roundsel or "", "%d+")) or 1 end
+					local rounds = {}
+					for i = 1, 30 do table.insert(rounds, "Round " .. i) end
+					local folder = controls.rbc.AddFolder("Ưu tiên bee theo round (KIT_CET)", true)
+					local summary
+					local function refresh()
+						local parts = {}
+						for i = 1, 30 do
+							local t = s.roundbees[tostring(i)]
+							if type(t) == "table" then
+								local names = {}
+								for k in pairs(t) do table.insert(names, k) end
+								table.sort(names)
+								if #names > 0 then table.insert(parts, "R" .. i .. ": " .. table.concat(names, ", ")) end
+							end
+						end
+						if summary then summary.Text = #parts > 0 and table.concat(parts, "\n") or "Chưa đặt round nào (dùng ưu tiên chung)" end
+					end
+					local picker
+					folder.AddDropdown("Chọn round", rounds, nil, function()
+						if picker then pcall(picker.Set, copy(s.roundbees[tostring(selNum())])) end
+					end, "kcrbc", "roundsel")
+					picker = folder.AddDropdown("Bee ưu tiên ở round này", state.hiveProgression.types, nil, function()
+						s.roundbees[tostring(selNum())] = copy(s.roundpick)
+						saveConfig()
+						refresh()
+					end, "kcrbc", "roundpick", { Multiple = true, Tooltip = "Khi chọn bee sau round này, bee nằm trong danh sách được chọn trước.\nRound không đặt thì dùng \"Priority Bees For RBC\" như cũ." })
+					folder.AddButton("Xoá ưu tiên round này", function()
+						s.roundbees[tostring(selNum())] = nil
+						pcall(picker.Set, {})
+						saveConfig()
+						refresh()
+					end)
+					summary = folder.AddLabel("")
+					pcall(function() summary.TextWrapped = true; summary.Size = UDim2.new(1, 0, 0, 60) end)
+					pcall(picker.Set, copy(s.roundbees[tostring(selNum())]))
+					refresh()
+				end kitcetRbcRoundBeesInit() end
 
 				local cloudFolder = controls.rbc.AddFolder("Cloud Vial Materials", true)
 				cloudFolder.AddSwitch("Use One Cloud Vial", nil, "rbc", "cloudvial", { Tooltip = "Requires Auto Use Materials. Uses at most one vial per round while in a field." })
