@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.5" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v0.6" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -6904,6 +6904,7 @@ end))
 
 	controls = {
 		home = ui.AddTab("Home", "rbxassetid://10723415903", nil, true),
+		antilag = ui.AddTab("Anti Lag", "rbxassetid://10709782845", true), -- KIT_CET: tab riêng cho giảm lag
 		farming = ui.AddTab("Farming", "rbxassetid://10723407389", true),
 		combat = ui.AddTab("Combat", "rbxassetid://10734975692", true),
 		hop = ui.AddTab("Hop", "rbxassetid://10723407389", true), -- KIT_CET: gom mọi chức năng nhảy server
@@ -78817,7 +78818,7 @@ end
 				appearance.AddSlider("Outline Brightness", restyle, 0, 100, "rbc", "outlinebrightness", {Left=true})
 				appearance.AddSwitch("Neon Outline", restyle, "rbc", "outlineneon")
 				appearance.AddSlider("Outline Thickness", restyle, 1, 8, "rbc", "outlinethickness", {Left=true})
-				local antiLagFolder = debug_.AddFolder("Anti Lag", true)
+				local antiLagFolder = (controls.antilag or debug_).AddFolder("Anti Lag", true) -- KIT_CET: nằm ở tab Anti Lag
 				local detectedFolder = debug_.AddFolder("Detected Features")
 				detectedFolder.SetVisible(true)
 
