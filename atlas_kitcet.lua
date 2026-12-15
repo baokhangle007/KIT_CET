@@ -73334,7 +73334,7 @@ do
    syncSwitch("Auto Honey Mask", ownedAccessories["Honey Mask"] == true and ownedAccessories[desiredMask] == true, cfg.convert, "autoHoneyMask")
 
    -- Patterns & Facing (Blue)
-   syncSwitch("Use Pattern", true, cfg.autofarm, "patternenabled")
+   -- KIT_CET: không ép bật mẫu đi (đi kiểu macro); để đuổi token như thường
    syncOption("Pattern", "CornerXSnake", cfg.autofarm, "pattern")
    syncOption("Pattern Start", "Center", cfg.autofarm, "patternstart")
    syncOption("Sprinkler Position", "Center", cfg.autofarm, "sprinklerpos")
@@ -74992,7 +74992,8 @@ which bees and get all 3 targets if
 				sproutFolder.Toggle(true, true)
 			end
 
-			controls["Use Pattern"] = patternFolder.AddSwitch("Use Pattern", nil, "autofarm", "patternenabled")
+			if not cfg.autofarm.patternoffv1 then cfg.autofarm.patternenabled = false; cfg.autofarm.patternoffv1 = true; pcall(saveConfig) end -- KIT_CET: tắt mẫu đi 1 lần
+			controls["Use Pattern"] = patternFolder.AddSwitch("Use Pattern", nil, "autofarm", "patternenabled", { Tooltip = "Bật: đi theo hình định sẵn (giống macro).\nTắt: chạy thẳng tới token/bong bóng (mặc định)." })
 			local Pattern = patternFolder.AddDropdown("Pattern", { "CornerXSnake", "Tideshift", "Diamond", "Square", "E_lol" }, nil, nil, "autofarm", "pattern")
 			controls["Pattern"] = Pattern
 
