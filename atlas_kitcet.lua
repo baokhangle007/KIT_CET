@@ -81325,6 +81325,76 @@ Are you sure you want to enable it?]])
 						end
 					end)
 				end kitcetHopTabInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				do local function kitcetPingHopInit()
+				-- ===== KIT_CET: Tự đổi server khi ping cao kéo dài =====
+					if type(cfg.kcping) ~= "table" then cfg.kcping = {} end
+					local o = cfg.kcping
+					if o.enabled == nil then o.enabled = false end
+					if o.limit == nil then o.limit = 400 end
+					if o.minutes == nil then o.minutes = 2 end
+					local tab = controls.hop
+					if not tab then return end
+					local folder = tab.AddFolder("Đổi server khi lag mạng", true)
+					folder.AddSwitch("Đổi server khi ping cao", nil, "kcping", "enabled", { Tooltip = "Ping vượt mức dưới đây liên tục quá số phút đã chọn thì tự sang server khác.\nKhông đổi khi đang đánh Vicious, đang trong RBC hoặc đang Robo Repair." })
+					folder.AddSlider("Ping tối đa (ms)", nil, 150, 1500, "kcping", "limit", { Left = true })
+					folder.AddSlider("Kéo dài (phút)", nil, 1, 10, "kcping", "minutes", { Left = true })
+					local label = folder.AddLabel("Ping: –")
+
+					local function busy()
+						if state.viciousHop and state.viciousHop.fighting then return true end
+						if state.roboRepair and state.roboRepair:IsActive() then return true end
+						local inRbc = false
+						pcall(function()
+							local g = localPlayer.PlayerGui.ScreenGui.ChallengeInfo.RBChallengeInfo
+							inRbc = g.Visible and g.Position.X.Scale < 0.9
+						end)
+						return inRbc
+					end
+
+					local function hopAway(ping)
+						local servers = nil
+						pcall(function() servers = state.sproutHop and state.sproutHop:FetchServers() end)
+						local options = {}
+						for _, sv in ipairs(servers or {}) do
+							if sv.id and sv.id ~= game.JobId and (sv.playing or 0) < (sv.maxPlayers or 6) - 1 and (not sv.ping or sv.ping < (tonumber(o.limit) or 400)) then
+								table.insert(options, sv)
+							end
+						end
+						if state.kitcetDcPost then pcall(state.kitcetDcPost, "📶 Ping " .. ping .. " ms quá lâu, đang đổi server") end
+						pcall(_G.KitcetQueueSelf)
+						saveConfig(true)
+						if #options > 0 then
+							-- ưu tiên server ping thấp
+							table.sort(options, function(a, b) return (a.ping or 9999) < (b.ping or 9999) end)
+							local pick = options[math.random(1, math.min(5, #options))]
+							TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, localPlayer)
+						else
+							TeleportService:Teleport(game.PlaceId, localPlayer)
+						end
+					end
+
+					task.spawn(function()
+						local highSince = nil
+						local lastHop = 0
+						while not state.stop do
+							task.wait(5)
+							pcall(function()
+								local ping = math.floor(localPlayer:GetNetworkPing() * 1000)
+								label.Text = "Ping: " .. ping .. " ms" .. (highSince and (" (cao " .. math.floor(os.clock() - highSince) .. "s)") or "")
+								if o.enabled and ping > (tonumber(o.limit) or 400) then
+									highSince = highSince or os.clock()
+									if os.clock() - highSince > (tonumber(o.minutes) or 2) * 60 and os.clock() - lastHop > 120 and not busy() then
+										lastHop = os.clock()
+										highSince = nil
+										hopAway(ping)
+									end
+								else
+									highSince = nil
+								end
+							end)
+						end
+					end)
+				end kitcetPingHopInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
