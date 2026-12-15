@@ -79924,6 +79924,7 @@ Are you sure you want to enable it?]])
 						"`!baocao` – gửi báo cáo Hop ngay | `!vichop on|off` / `!sprouthop on|off` – Hop 1 acc",
 						"`!server` – xem server + link vào | `!join <JobId>` – vào đúng server đó",
 						"`!blender [list|add <món> <số>|clear|on|off]` – hàng chờ Blender",
+						"`!update` – cập nhật lên bản mới nhất ngay",
 						"`!errors` – xem 10 lỗi gần nhất của script",
 						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
 						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
@@ -80271,6 +80272,15 @@ Are you sure you want to enable it?]])
 							api.setEnabled(sub == "on"); dcSend("🧪 Auto Blender Queue: " .. string.upper(sub))
 						else
 							dcSend(api.text())
+						end
+					end
+
+					dcCommands.update = function()
+						if not state.kcForceUpdate then return dcSend("Chưa sẵn sàng") end
+						if state.kcForceUpdate() then
+							dcSend("🔄 Sẽ cập nhật lên bản mới nhất (đợi lúc rảnh rồi vào lại đúng server)")
+						else
+							dcSend("Không lấy được bản mới từ GitHub, thử lại sau")
 						end
 					end
 
@@ -80667,6 +80677,14 @@ Are you sure you want to enable it?]])
 						if q then pcall(q, _G.KitcetReloadCode("https://raw.githubusercontent.com/baokhangle007/KIT_CET/" .. sha .. "/atlas_kitcet.lua")) end
 						task.wait(2)
 						pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, localPlayer) end)
+					end
+					-- Cập nhật ngay (lệnh !update): lấy mã bản mới nhất, bỏ qua bộ nhớ dùng chung
+					state.kcForceUpdate = function()
+						pcall(function() if delfile and isfile and isfile(SHA_FILE) then delfile(SHA_FILE) end end)
+						local sha = latestSha()
+						if not sha then return false end
+						task.spawn(applyUpdate, sha)
+						return true
 					end
 					threads:Cancel("kitcet_update")
 					threads:Add("kitcet_update", function()
