@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.3" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v0.4" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -44668,6 +44668,28 @@ do
 		end
 
 		handleAmuletPopup = function(blockingGui)
+			do -- KIT_CET: amulet Ant/Moon ĐẦU TIÊN (chưa có cái nào) -> luôn nhận, không cần bật gì
+				local rp = localPlayer.PlayerGui.ScreenGui.RewardsPopUp
+				local tl = rp.Visible and rp:FindFirstChild("AmuletFrame") and rp.AmuletFrame:FindFirstChild("Title")
+				local owned = (gameApi:Cache() or {}).Amulets or {}
+				local first = tl and ((string.find(tl.Text, "Ant Amulet", 1, true) and not owned.Ant) or (string.find(tl.Text, "Moon Amulet", 1, true) and not owned.Moon))
+				if first then
+					local qb = localPlayer.PlayerGui.ScreenGui.QuestionBox
+					local t0 = os.clock()
+					logger.log("Nhận amulet đầu tiên:", tl.Text)
+					while rp.Visible and not qb.Visible and os.clock() - t0 < 3 do
+						input:pressButton(rp.YesButton, true, true)
+						input:pressButton(rp.YesButton, true, true, true)
+					end
+					local t1 = os.clock()
+					while qb.Visible and os.clock() - t1 < 3 do
+						input:pressButton(qb.Box.YesButton, true, true)
+						input:pressButton(qb.Box.YesButton, true, true, true)
+					end
+					pcall(function() gameApi:CacheUpdate() end)
+					return
+				end
+			end
             if state.amuletProgression and state.amuletProgression:TryAccept() then return end
 			local rewardsPopUp = localPlayer.PlayerGui.ScreenGui.RewardsPopUp
 			local text = rewardsPopUp.AmuletFrame.Title.Text
