@@ -1831,6 +1831,8 @@ do
 		["Anti Lag"] = "Giảm Lag (Anti Lag)",
 		["Super Anti Lag"] = "Super Giảm Lag (tối đa)",
 		["Super Lag FPS"] = "FPS khi Super Giảm Lag",
+		["Giới hạn FPS"] = "Giới hạn FPS",
+		["Giới hạn thu phóng màn hình"] = "Giới hạn thu phóng màn hình",
 		["Super Lag View Distance"] = "Tầm nhìn Super (1000 = không giới hạn)",
 		["Super Remove Flowers"] = "Super: Xoá hoa (giảm RAM)",
 		["Anti-Slide Movement"] = "Chống trượt khi di chuyển",
@@ -79567,12 +79569,12 @@ Are you sure you want to enable it?]])
 					end
 				end, "antilag", "super", { Tooltip = "Bật tất cả Anti Lag + xoá hiệu ứng, bóng, texture, bảng chữ 3D,\nẩn vật ở xa + tổ người khác, hạ FPS.\nVẫn thấy game; chỉ tắt hình khi bạn rời cửa sổ Roblox.\nKhông đụng token, tổ mình nên farm vẫn chạy." })
 
-				controls["Super Lag FPS"] = antiLagFolder.AddSlider("Super Lag FPS", function()
+				controls["Super Lag FPS"] = antiLagFolder.AddSlider("Giới hạn FPS", function()
 					superLagApplyFocus()
 				end, 10, 60, "antilag", "superfps", { Left = true })
 				pcall(controls["Super Lag FPS"].Set, tonumber(cfg.antilag.superfps) or 30)
 
-				controls["Super Lag View Distance"] = antiLagFolder.AddSlider("Super Lag View Distance", nil, 50, 1000, "antilag", "superview", { Left = true })
+				controls["Super Lag View Distance"] = antiLagFolder.AddSlider("Giới hạn thu phóng màn hình", nil, 50, 1000, "antilag", "superview", { Left = true })
 				pcall(controls["Super Lag View Distance"].Set, tonumber(cfg.antilag.superview) or 350)
 
 				controls["Super Remove Flowers"] = antiLagFolder.AddSwitch("Super Remove Flowers", function(enabled)
