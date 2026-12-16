@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.9" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.0" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -80164,6 +80164,7 @@ Are you sure you want to enable it?]])
 					if altCfg.quest == nil then altCfg.quest = true end
 					if altCfg.lowgfx == nil then altCfg.lowgfx = false end
 					if altCfg.field == nil then altCfg.field = "Dandelion Field" end
+					if altCfg.preset == nil then altCfg.preset = true end
 					local function findCtl(name)
 						if controls[name] and type(controls[name]) == "table" and controls[name].Set then return controls[name] end
 						local e = _G.KitcetCtl and _G.KitcetCtl[string.lower(name)]
@@ -80176,9 +80177,45 @@ Are you sure you want to enable it?]])
 						return false
 					end
 					local statusLabel
+					-- Danh sách đồ + nhiệm vụ chọn sẵn (chạy 1 lần, sau đó bạn tự sửa vẫn được giữ)
+					local questMain = { "Auto Black Bear", "Auto Mother Bear", "Auto Panda Bear", "Auto Science Bear", "Auto Dapper Bear", "Auto Onett", "Auto Spirit Bear" }
+					local questRepeat = { "Auto Black Bear 2", "Auto Brown Bear", "Auto Bucko Bee", "Auto Riley Bee", "Auto Honey Bee", "Auto Polar Bear" }
+					local claimNpcs = { "Black Bear", "Brown Bear", "Bucko Bee", "Dapper Bear", "Honey Bee", "Mother Bear", "Onett", "Panda Bear", "Polar Bear", "Riley Bee", "Science Bear", "Spirit Bear" }
+					local function applyPreset()
+						cfg.progression = cfg.progression or {}
+						if cfg.progression.targetbuild ~= "KIT_CET" then
+							cfg.progression.targetbuild = "KIT_CET"
+							local tb = _G.KitcetCtl and _G.KitcetCtl["target build"]
+							if tb and tb.api and tb.api.Set then pcall(tb.api.Set, "KIT_CET") end
+						end
+						local aq = cfg.autoquest or {}
+						for _, name in ipairs(questMain) do local c = findCtl(name) if c then pcall(c.Set, true) end end
+						for _, name in ipairs(questRepeat) do local c = findCtl(name) if c then pcall(c.Set, true) end end
+						local claim = {}
+						for _, npc in ipairs(claimNpcs) do claim[npc] = true end
+						local claimCtl = controls["Auto Claim Quests"]
+						if claimCtl and claimCtl.Set then pcall(claimCtl.Set, claim) end
+						if type(aq.claim2) ~= "table" then aq.claim2 = claim end
+						for _, key in ipairs({ "pollen", "goo", "mobs", "ragetokens", "puffshrooms", "memorymatch", "feedbees", "levelbees" }) do aq[key] = true end
+						for _, name in ipairs({ "Farm Pollen", "Farm Goo", "Farm Mobs", "Farm Rage Tokens", "Farm Puffshrooms", "Do Memory Match", "Feed Bees", "Level Up Bees" }) do
+							local c = findCtl(name) if c then pcall(c.Set, true) end
+						end
+						-- treo lâu: bị kick thì tự vào lại và tự chạy lại script
+						local rj = findCtl("Auto Rejoin") if rj then pcall(rj.Set, true) end
+						cfg.misc.autorejoin2 = true
+						if type(cfg.kchop) == "table" then cfg.kchop.autoreload = true end
+						local ar = findCtl("Tự chạy lại sau khi nhảy") if ar then pcall(ar.Set, true) end
+						altCfg.presetv1 = true
+						pcall(saveConfig)
+					end
+					state.kcAltPreset = applyPreset
 					local function apply(notify)
 						if not altCfg.enabled or state.stop then return end
 						local changed = 0
+						if altCfg.preset and not altCfg.presetv1 then
+							pcall(applyPreset)
+							if notify then ui.Notify("Auto Alt", "Đã chọn sẵn: lộ trình đồ KIT_CET, nhiệm vụ của 12 NPC, cho bee ăn/lên cấp, Auto Rejoin.") end
+						end
 						local af = cfg.autofarm or {}
 						if (af.field1 == nil or af.field1 == "None" or af.field1 == "") and altCfg.field ~= "None" then
 							af.field1 = altCfg.field
@@ -80215,6 +80252,36 @@ Are you sure you want to enable it?]])
 					end, "kcalt", "enabled")
 					altFolder.AddDropdown("Field khi chưa chọn field", { "Dandelion Field", "Sunflower Field", "Mushroom Field", "Blue Flower Field", "Clover Field", "Bamboo Field", "Spider Field", "Strawberry Field", "Pineapple Patch", "Pine Tree Forest" }, false, nil, "kcalt", "field")
 					altFolder.AddSwitch("Làm quest", nil, "kcalt", "quest", { Tooltip = "Bật Auto Quest cùng lúc. Tắt nếu chỉ muốn farm và mua đồ." })
+					altFolder.AddSwitch("Tự chọn sẵn đồ + nhiệm vụ", nil, "kcalt", "preset", { Tooltip = "Lần đầu bật chế độ Acc phụ: chọn Target Build = KIT_CET (danh sách đồ bên dưới),\nbật nhiệm vụ của mọi NPC (Black/Brown/Mother/Panda/Science/Dapper/Polar Bear, Onett, Spirit, Bucko, Riley, Honey Bee),\ncho bee ăn + lên cấp, bật Auto Rejoin. Chỉ chọn 1 lần, bạn sửa lại vẫn được giữ." })
+					altFolder.AddButton("Chọn lại đồ + nhiệm vụ mặc định", function()
+						task.spawn(function()
+							pcall(applyPreset)
+							ui.Notify("Auto Alt", "Đã chọn lại lộ trình đồ KIT_CET và nhiệm vụ mặc định.")
+						end)
+					end)
+					local listFolder = controls.kcalt.AddFolder("Danh sách đồ sẽ mua (lộ trình KIT_CET)", true)
+					do
+						local names = {}
+						for _, item in ipairs(type(remoteData) == "table" and remoteData.kitcetRoute or {}) do
+							if item.Type == "Purchase" then
+								for _, n in ipairs(type(item.Data) == "table" and item.Data or { item.Data }) do table.insert(names, tostring(n)) end
+							end
+						end
+						local line = {}
+						for i, n in ipairs(names) do
+							table.insert(line, n)
+							if #line == 6 or i == #names then
+								listFolder.AddLabel(table.concat(line, ", "))
+								line = {}
+							end
+						end
+						if #names == 0 then listFolder.AddLabel("(chưa có lộ trình)") end
+						listFolder.AddLabel("Mua theo thứ tự trên. Món chưa đủ mật/nguyên liệu thì bỏ qua, mua món sau. Trứng Basic và ô tổ được mua xen giữa.")
+					end
+					local questFolder = controls.kcalt.AddFolder("Nhiệm vụ sẽ làm", true)
+					questFolder.AddLabel("Nhiệm vụ chính: Black Bear, Mother Bear, Panda Bear, Science Bear, Dapper Bear, Onett, Spirit Bear.")
+					questFolder.AddLabel("Nhiệm vụ lặp lại: Black Bear, Brown Bear, Bucko Bee, Riley Bee, Honey Bee, Polar Bear.")
+					questFolder.AddLabel("NPC nào chưa mở (thiếu bee / chưa vào HQ) thì script tự bỏ qua, đủ điều kiện mới nhận.")
 					altFolder.AddSwitch("Giảm lag hết cỡ khi bật", nil, "kcalt", "lowgfx", { Tooltip = "Khi bật chế độ Acc phụ thì bấm luôn nút \"Giảm lag hết cỡ\" ở tab Anti Lag. Hợp khi chạy nhiều acc một máy." })
 					-- Giữ các chức năng luôn bật (sau rejoin, sau khi lỡ tắt)
 					task.spawn(function()
