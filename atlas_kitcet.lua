@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v1.2" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.3" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -80578,6 +80578,114 @@ Are you sure you want to enable it?]])
 					questPick.AddDropdown("Nhiệm vụ muốn làm", questNames, false, function() task.defer(applyQuests) end, "kcalt", "quests", { Multiple = true })
 					questPick.AddButton("Áp dụng nhiệm vụ đã chọn", function() applyQuests() ui.Notify("Auto Alt", "Đã bật/tắt nhiệm vụ theo danh sách đã chọn.") end)
 					questPick.AddLabel("Tick NPC nào thì làm nhiệm vụ NPC đó, bỏ tick thì bỏ qua.")
+
+					-- ===== Dùng trứng Silver / Basic để nâng ong =====
+					if type(cfg.kcegg) ~= "table" then cfg.kcegg = {} end
+					local eggCfg = cfg.kcegg
+					if eggCfg.enabled == nil then eggCfg.enabled = false end
+					if eggCfg.silver == nil then eggCfg.silver = true end
+					if eggCfg.basic == nil then eggCfg.basic = true end
+					if eggCfg.replacebasic == nil then eggCfg.replacebasic = true end
+					if tonumber(eggCfg.keepsilver) == nil then eggCfg.keepsilver = 0 end
+					if tonumber(eggCfg.keepbasic) == nil then eggCfg.keepbasic = 0 end
+					local eggStatus
+					local function eggKey(eggs, names)
+						for _, n in ipairs(names) do
+							if (tonumber(eggs[n]) or 0) > 0 then return n, tonumber(eggs[n]) end
+						end
+						return nil, 0
+					end
+					local function isGifted(bee)
+						return type(bee) == "table" and type(bee.Traits) == "table" and table.find(bee.Traits, "Gifted") ~= nil
+					end
+					local function useEgg(x, y, key)
+						if state.stop or not state.hive then return false end
+						local spawn = localPlayer.SpawnPos.Value.Position
+						if distanceTo(spawn, true) > 9 then
+							goTo(spawn, "Hive")
+							task.wait(0.5)
+						end
+						if state.stop or distanceTo(spawn, true) > 12 then return false end
+						local ok, remaining, success, honeycomb = pcall(gameApi.Event, gameApi, "ConstructHiveCellFromEgg", x, y, key, 1, false)
+						if not ok or not success then
+							logger.warn("Dùng trứng thất bại:", key, x, y)
+							return false
+						end
+						pcall(gameApi.CacheSet, gameApi, { "Eggs", key }, remaining)
+						if type(honeycomb) == "table" then pcall(gameApi.CacheSet, gameApi, "Honeycomb", honeycomb) end
+						return true
+					end
+					local function eggStep()
+						local data = gameApi:Cache() or {}
+						local eggs = data.Eggs or {}
+						local honeycomb = data.Honeycomb or {}
+						local cells = state.hive and state.hive:FindFirstChild("Cells")
+						if not cells then return "Chưa có tổ" end
+						local silverKey, silverN = eggKey(eggs, { "Silver", "SilverEgg" })
+						local basicKey, basicN = eggKey(eggs, { "Basic", "BasicEgg" })
+						local canSilver = eggCfg.silver and silverKey and silverN > (tonumber(eggCfg.keepsilver) or 0)
+						local canBasic = eggCfg.basic and basicKey and basicN > (tonumber(eggCfg.keepbasic) or 0)
+						-- 1) ô trống: ưu tiên Silver (ong Rare), hết thì Basic
+						for y = 1, 10 do
+							for x = 1, 5 do
+								local model = cells:FindFirstChild("C" .. x .. "," .. y)
+								local locked = model and model:FindFirstChild("CellLocked")
+								local column = honeycomb["x" .. x]
+								if model and locked and not locked.Value and not (column and column["y" .. y]) then
+									if canSilver then
+										if useEgg(x, y, silverKey) then return "Ấp trứng Silver vào ô trống " .. x .. "," .. y end
+										return nil
+									elseif canBasic then
+										if useEgg(x, y, basicKey) then return "Ấp trứng Basic vào ô trống " .. x .. "," .. y end
+										return nil
+									end
+								end
+							end
+						end
+						-- 2) thay ong Basic (thường) bằng ong Rare từ trứng Silver, giữ lại Gifted Basic
+						if canSilver and eggCfg.replacebasic then
+							for x = 1, 5 do
+								for y = 1, 10 do
+									local bee = honeycomb["x" .. x] and honeycomb["x" .. x]["y" .. y]
+									if type(bee) == "table" and (bee.Type == "Basic" or bee.Type == "BasicBee") and not isGifted(bee) then
+										if useEgg(x, y, silverKey) then return "Nâng ong Basic ở ô " .. x .. "," .. y .. " bằng trứng Silver" end
+										return nil
+									end
+								end
+							end
+						end
+						return nil
+					end
+					local eggFolder = controls.kcalt.AddFolder("Dùng trứng Silver / Basic nâng ong")
+					eggFolder.AddLabel("Ô trống: ấp trứng Silver trước (ra ong Rare), hết Silver thì ấp Basic.\nOng Basic thường được thay bằng ong Rare từ trứng Silver. Gifted Basic luôn được giữ.")
+					eggStatus = eggFolder.AddLabel("Trạng thái: tắt")
+					eggFolder.AddSwitch("Tự dùng trứng nâng ong", function(v)
+						pcall(function() eggStatus.Text = v and "Trạng thái: đang chờ" or "Trạng thái: tắt" end)
+					end, "kcegg", "enabled")
+					eggFolder.AddSwitch("Dùng trứng Silver", nil, "kcegg", "silver")
+					eggFolder.AddSwitch("Dùng trứng Basic (chỉ ô trống)", nil, "kcegg", "basic")
+					eggFolder.AddSwitch("Thay ong Basic bằng trứng Silver", nil, "kcegg", "replacebasic", { Tooltip = "Dùng trứng Silver lên ong Basic thường để ra ong Rare.\nKhông đụng Gifted Basic và các ong khác." })
+					eggFolder.AddSlider("Giữ lại số trứng Silver", nil, 0, 50, "kcegg", "keepsilver", { Left = true })
+					eggFolder.AddSlider("Giữ lại số trứng Basic", nil, 0, 50, "kcegg", "keepbasic", { Left = true })
+					task.spawn(function()
+						task.wait(10)
+						while cfg and state do
+							if eggCfg.enabled and not state.stop and gameApi.ClientStatCache then
+								local ok, msg = pcall(eggStep)
+								if ok and msg then
+									logger.log(msg)
+									pcall(function() eggStatus.Text = "Trạng thái: " .. msg end)
+									task.wait(2)
+								else
+									if not ok then logger.warn("Dùng trứng nâng ong lỗi:", msg) end
+									pcall(function() eggStatus.Text = "Trạng thái: đang chờ (không còn ô/ong cần nâng hoặc hết trứng)" end)
+									task.wait(20)
+								end
+							else
+								task.wait(5)
+							end
+						end
+					end)
 					altFolder.AddSwitch("Giảm lag hết cỡ khi bật", nil, "kcalt", "lowgfx", { Tooltip = "Khi bật chế độ Acc phụ thì bấm luôn nút \"Giảm lag hết cỡ\" ở tab Anti Lag. Hợp khi chạy nhiều acc một máy." })
 					-- Giữ các chức năng luôn bật (sau rejoin, sau khi lỡ tắt)
 					task.spawn(function()
