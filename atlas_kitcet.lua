@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v1.4" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.5" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -6905,7 +6905,7 @@ end))
 	controls = {
 		home = ui.AddTab("Home", "rbxassetid://10723415903", nil, true),
 		antilag = ui.AddTab("Anti Lag", "rbxassetid://10709782845", true), -- KIT_CET: tab riêng cho giảm lag
-		kcalt = ui.AddTab("Auto Alt", "rbxassetid://10723407389", true), -- KIT_CET: acc phụ tự farm + tự lên đồ
+		kcalt = ui.AddTab("Auto Alt (Test)", "rbxassetid://10723407389", true), -- KIT_CET: acc phụ tự farm + tự lên đồ
 		kctheme = ui.AddTab("Giao diện", "rbxassetid://10734950309", true), -- KIT_CET: màu + hình theo ý người dùng
 		farming = ui.AddTab("Farming", "rbxassetid://10723407389", true),
 		combat = ui.AddTab("Combat", "rbxassetid://10734975692", true),
@@ -80395,6 +80395,7 @@ Are you sure you want to enable it?]])
 						end
 					end
 					local altFolder = controls.kcalt.AddFolder("Acc phụ tự farm + tự lên đồ")
+					altFolder.AddLabel("⚠ TEST: phần này đang thử nghiệm, chưa kiểm tra kỹ trong game. Gặp lỗi thì chụp Console gửi lại.")
 					altFolder.AddLabel("Bật trên acc phụ: script tự bật Autofarm (farm + nộp mật), Auto Sprinkler, Auto Dig, Auto Progression (mua đồ, trứng, ô tổ, nhập code) và Auto Quest.\nNên chọn Target Build ở tab Progression trước.")
 					statusLabel = altFolder.AddLabel("Trạng thái: TẮT")
 					altFolder.AddSwitch("Bật chế độ Acc phụ", function(v)
