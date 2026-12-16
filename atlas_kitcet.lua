@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v1.0" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.1" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -71183,6 +71183,14 @@ do
 
     function builder:Route(progression)
         local config = self:Config()
+        if state.kcAltRoute then
+            local ok, myRoute = pcall(state.kcAltRoute, progression)
+            if ok and type(myRoute) == "table" then
+                self.farmField = nil
+                self:Status("Danh sách của tôi (Auto Alt) đang dùng")
+                return myRoute
+            end
+        end
         if cfg.progression and cfg.progression.targetbuild == "KIT_CET" and (not config.enabled or #config.steps == 0) then
             self.farmField = nil
             self:Status("KIT_CET route active (forward order)")
@@ -80189,8 +80197,12 @@ Are you sure you want to enable it?]])
 							if tb and tb.api and tb.api.Set then pcall(tb.api.Set, "KIT_CET") end
 						end
 						local aq = cfg.autoquest or {}
-						for _, name in ipairs(questMain) do local c = findCtl(name) if c then pcall(c.Set, true) end end
-						for _, name in ipairs(questRepeat) do local c = findCtl(name) if c then pcall(c.Set, true) end end
+						if state.kcAltApplyQuests then
+							pcall(state.kcAltApplyQuests)
+						else
+							for _, name in ipairs(questMain) do local c = findCtl(name) if c then pcall(c.Set, true) end end
+							for _, name in ipairs(questRepeat) do local c = findCtl(name) if c then pcall(c.Set, true) end end
+						end
 						local claim = {}
 						for _, npc in ipairs(claimNpcs) do claim[npc] = true end
 						local claimCtl = controls["Auto Claim Quests"]
@@ -80282,6 +80294,153 @@ Are you sure you want to enable it?]])
 					questFolder.AddLabel("Nhiệm vụ chính: Black Bear, Mother Bear, Panda Bear, Science Bear, Dapper Bear, Onett, Spirit Bear.")
 					questFolder.AddLabel("Nhiệm vụ lặp lại: Black Bear, Brown Bear, Bucko Bee, Riley Bee, Honey Bee, Polar Bear.")
 					questFolder.AddLabel("NPC nào chưa mở (thiếu bee / chưa vào HQ) thì script tự bỏ qua, đủ điều kiện mới nhận.")
+
+					-- ===== Tự tạo danh sách đồ + nhiệm vụ =====
+					if type(altCfg.mylist) ~= "table" then altCfg.mylist = {} end
+					if altCfg.usemylist == nil then altCfg.usemylist = false end
+					local questKeys = {
+						{ "Black Bear (chính)", "Auto Black Bear" }, { "Mother Bear", "Auto Mother Bear" }, { "Panda Bear", "Auto Panda Bear" },
+						{ "Science Bear", "Auto Science Bear" }, { "Dapper Bear", "Auto Dapper Bear" }, { "Onett", "Auto Onett" },
+						{ "Spirit Bear", "Auto Spirit Bear" }, { "Black Bear (lặp lại)", "Auto Black Bear 2" }, { "Brown Bear", "Auto Brown Bear" },
+						{ "Bucko Bee", "Auto Bucko Bee" }, { "Riley Bee", "Auto Riley Bee" }, { "Honey Bee", "Auto Honey Bee" }, { "Polar Bear", "Auto Polar Bear" },
+					}
+					if type(altCfg.quests) ~= "table" then
+						altCfg.quests = {}
+						for _, q in ipairs(questKeys) do altCfg.quests[q[1]] = true end
+					end
+					-- danh mục mọi món mua được
+					local catalog, catalogLower = {}, {}
+					for _, groupName in ipairs({ "tools", "backpacks", "sprinklers", "masks", "guards", "belts", "boots", "gliders", "planters" }) do
+						local group = type(remoteData) == "table" and remoteData.items and remoteData.items[groupName]
+						for _, n in ipairs(type(group) == "table" and group or {}) do
+							if type(n) == "string" and not catalogLower[string.lower(n)] then
+								catalogLower[string.lower(n)] = n
+								table.insert(catalog, n)
+							end
+						end
+					end
+					for groupName, group in pairs(type(remoteData) == "table" and remoteData.items or {}) do
+						for _, n in ipairs(type(group) == "table" and group or {}) do
+							if type(n) == "string" and not catalogLower[string.lower(n)] then
+								catalogLower[string.lower(n)] = n
+								table.insert(catalog, n)
+							end
+						end
+					end
+					local function kitcetPurchases()
+						local names = {}
+						for _, item in ipairs(type(remoteData) == "table" and remoteData.kitcetRoute or {}) do
+							if item.Type == "Purchase" then
+								for _, n in ipairs(type(item.Data) == "table" and item.Data or { item.Data }) do table.insert(names, tostring(n)) end
+							end
+						end
+						return names
+					end
+					state.kcAltRoute = function()
+						if not altCfg.usemylist or #altCfg.mylist == 0 then return nil end
+						local route, placed = {}, false
+						for _, item in ipairs(remoteData.kitcetRoute or {}) do
+							if item.Type == "Purchase" then
+								if not placed then
+									placed = true
+									local data = {}
+									for _, n in ipairs(altCfg.mylist) do table.insert(data, n) end
+									table.insert(route, { Type = "Purchase", Data = data, Craft = true })
+								end
+							else
+								table.insert(route, item)
+							end
+						end
+						if not placed then
+							local data = {}
+							for _, n in ipairs(altCfg.mylist) do table.insert(data, n) end
+							table.insert(route, { Type = "Purchase", Data = data, Craft = true })
+						end
+						return route
+					end
+
+					local makeFolder = controls.kcalt.AddFolder("Tự tạo danh sách đồ")
+					makeFolder.AddLabel("Tự chọn món + thứ tự mua. Bật \"Dùng danh sách của tôi\" để Progression mua theo danh sách này\n(code, field, bee sự kiện vẫn theo lộ trình KIT_CET).")
+					makeFolder.AddSwitch("Dùng danh sách của tôi", function() remoteData.time = nil; remoteData.pendingPurchase = nil end, "kcalt", "usemylist")
+					local countLabel = makeFolder.AddLabel("")
+					local rows = {}
+					for i = 1, 14 do rows[i] = makeFolder.AddLabel("") end
+					local function render()
+						local list = altCfg.mylist
+						countLabel.Text = "Danh sách của tôi: " .. #list .. " món"
+						local perRow = 4
+						for i = 1, #rows do
+							local parts = {}
+							for j = 1, perRow do
+								local idx = (i - 1) * perRow + j
+								if list[idx] then table.insert(parts, idx .. ". " .. list[idx]) end
+							end
+							rows[i].Text = table.concat(parts, "   ")
+							rows[i].Visible = #parts > 0
+						end
+						if #list > #rows * perRow then
+							rows[#rows].Text = rows[#rows].Text .. "   ... (+" .. (#list - #rows * perRow) .. " món)"
+						end
+					end
+					local function addItem(name)
+						local real = type(name) == "string" and catalogLower[string.lower((name:gsub("^%s+", ""):gsub("%s+$", "")))]
+						if not real then
+							ui.Notify("Tự tạo danh sách", "Không tìm thấy món \"" .. tostring(name) .. "\". Gõ đúng tên tiếng Anh, ví dụ: Porcelain Dipper")
+							return
+						end
+						if table.find(altCfg.mylist, real) then
+							ui.Notify("Tự tạo danh sách", real .. " đã có trong danh sách.")
+							return
+						end
+						table.insert(altCfg.mylist, real)
+						pcall(saveConfig)
+						render()
+					end
+					if altCfg.pick == nil then altCfg.pick = catalog[1] end
+					makeFolder.AddDropdown("Chọn món", catalog, false, nil, "kcalt", "pick")
+					makeFolder.AddButton("Thêm món đang chọn vào cuối", function() addItem(altCfg.pick) end)
+					makeFolder.AddTextBox("Hoặc gõ tên món rồi Enter", function(t)
+						if type(t) == "string" and t ~= "" then addItem(t) end
+					end, nil, true, { Clear = true })
+					makeFolder.AddButton("Đưa món đang chọn lên đầu", function()
+						local i = table.find(altCfg.mylist, altCfg.pick)
+						if not i then ui.Notify("Tự tạo danh sách", tostring(altCfg.pick) .. " chưa có trong danh sách.") return end
+						table.remove(altCfg.mylist, i)
+						table.insert(altCfg.mylist, 1, altCfg.pick)
+						pcall(saveConfig) render()
+					end)
+					makeFolder.AddButton("Xoá món đang chọn", function()
+						local i = table.find(altCfg.mylist, altCfg.pick)
+						if i then table.remove(altCfg.mylist, i) pcall(saveConfig) render() end
+					end)
+					makeFolder.AddButton("Xoá món cuối", function()
+						if #altCfg.mylist > 0 then table.remove(altCfg.mylist) pcall(saveConfig) render() end
+					end)
+					makeFolder.AddButton("Xoá hết", function()
+						table.clear(altCfg.mylist) pcall(saveConfig) render()
+					end)
+					makeFolder.AddButton("Chép danh sách KIT_CET vào đây", function()
+						table.clear(altCfg.mylist)
+						for _, n in ipairs(kitcetPurchases()) do if not table.find(altCfg.mylist, n) then table.insert(altCfg.mylist, n) end end
+						pcall(saveConfig) render()
+						ui.Notify("Tự tạo danh sách", "Đã chép " .. #altCfg.mylist .. " món. Giờ thêm/xoá tuỳ ý.")
+					end)
+					render()
+
+					local questPick = controls.kcalt.AddFolder("Chọn nhiệm vụ muốn làm", true)
+					local questNames = {}
+					for _, q in ipairs(questKeys) do table.insert(questNames, q[1]) end
+					local function applyQuests()
+						for _, q in ipairs(questKeys) do
+							local c = findCtl(q[2])
+							if c then pcall(c.Set, altCfg.quests[q[1]] == true) end
+						end
+						pcall(saveConfig)
+					end
+					state.kcAltApplyQuests = applyQuests
+					questPick.AddDropdown("Nhiệm vụ muốn làm", questNames, false, function() task.defer(applyQuests) end, "kcalt", "quests", { Multiple = true })
+					questPick.AddButton("Áp dụng nhiệm vụ đã chọn", function() applyQuests() ui.Notify("Auto Alt", "Đã bật/tắt nhiệm vụ theo danh sách đã chọn.") end)
+					questPick.AddLabel("Tick NPC nào thì làm nhiệm vụ NPC đó, bỏ tick thì bỏ qua.")
 					altFolder.AddSwitch("Giảm lag hết cỡ khi bật", nil, "kcalt", "lowgfx", { Tooltip = "Khi bật chế độ Acc phụ thì bấm luôn nút \"Giảm lag hết cỡ\" ở tab Anti Lag. Hợp khi chạy nhiều acc một máy." })
 					-- Giữ các chức năng luôn bật (sau rejoin, sau khi lỡ tắt)
 					task.spawn(function()
