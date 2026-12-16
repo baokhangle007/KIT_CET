@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.7" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v0.8" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -70485,6 +70485,7 @@ end
 					pcall(equipCollector, bestTool)
 				end
 			end
+			if state.kcRedeemCodes then pcall(state.kcRedeemCodes, playerData) end
 			local ipairs_2 = ipairs
 			local route2 = progression:Route()
 
@@ -70568,35 +70569,8 @@ end
 					elseif bestField and cfg.autofarm.field1 == bestField then
 						state.progfield = bestField
 					end
-				elseif not (routeItem.Type ~= "Codes" or game.PlaceId ~= 1537690962 or not (not routeItem.Bees or not not (routeItem.Bees <= state.bees))) then
-					local ipairs_3 = ipairs
-					local data2 = type(routeItem.Data) == "table" and routeItem.Data or { routeItem.Data }
-
-					for _, promoCode in ipairs_3(data2) do
-						if promoCode ~= "777" then
-							local alreadyRedeemed = nil
-
-							if playerData.Codes then
-								for _, code in ipairs(playerData.Codes) do
-									if string.lower(code) == string.lower(promoCode) then
-										alreadyRedeemed = true
-										break
-									end
-								end
-							end
-
-							if not (not routeItem.Group or state.group) then
-								state.group = localPlayer:IsInGroup(3982592)
-							end
-
-							if not alreadyRedeemed and (not routeItem.Group or state.group) then
-								logger.log("Redeeming code:", promoCode)
-								gameApi:Event("PromoCodeEvent", promoCode)
-								gameApi:CacheUpdate("Codes")
-								task.wait(0.5)
-							end
-						end
-					end
+				elseif routeItem.Type == "Codes" then
+					if state.kcRedeemCodes then pcall(state.kcRedeemCodes, playerData, routeItem) end
 				elseif not (routeItem.Type ~= "Purchase" or not (not routeItem.Bees or not not (routeItem.Bees <= state.bees))) then
 						local data2 = type(routeItem.Data) == "table" and routeItem.Data or { routeItem.Data }
 												local planterPriority = {}
@@ -70963,6 +70937,78 @@ end
 		end,
 	}
 	-- KIT_CET: lộ trình riêng, dùng khi tab Progression > Target Build = "KIT_CET"
+	-- KIT_CET: nhập code riêng, chạy cả khi dùng Route Builder
+	do local function kitcetCodesInit()
+		state.kcCodeTried = state.kcCodeTried or {}
+		state.kcRedeemCodes = function(playerData, onlyItem)
+			if game.PlaceId ~= 1537690962 then return end
+			if type(cfg.toys) == "table" and cfg.toys.kccodes == false then return end
+			local now = os.clock()
+			if not onlyItem then
+				if state.kcCodesAt and now - state.kcCodesAt < 60 then return end
+				state.kcCodesAt = now
+			end
+			local bees = tonumber(state.bees) or 0
+			local list, seen = {}, {}
+			local groupCodes = { ["777"] = true, clubbean = true }
+			local function add(code, need)
+				if type(code) ~= "string" or code == "" then return end
+				local k = string.lower(code)
+				if seen[k] then return end
+				seen[k] = true
+				table.insert(list, { code = code, key = k, bees = tonumber(need) or 0, group = groupCodes[k] == true })
+			end
+			local function addItem(item)
+				if type(item) == "table" and item.Type == "Codes" then
+					for _, c in ipairs(type(item.Data) == "table" and item.Data or { item.Data }) do add(c, item.Bees) end
+				end
+			end
+			if onlyItem then
+				addItem(onlyItem)
+			else
+				for _, routeName in ipairs({ "kitcetRoute", "default", "blueRoute" }) do
+					for _, item in ipairs(type(remoteData[routeName]) == "table" and remoteData[routeName] or {}) do addItem(item) end
+				end
+				if type(cfg.toys) == "table" and type(cfg.toys.route) == "table" then
+					for _, item in ipairs(cfg.toys.route) do addItem(item) end
+				end
+				for _, c in ipairs({ "38217", "BeesBuzz123", "BopMaster", "Connoisseur", "Crawlers", "Nectar", "Roof", "Wax", "FOURtunate", "15MMembers" }) do add(c, 0) end
+				add("ClubBean", 15)
+				add("ThreeBeeVee", 35)
+			end
+			local owned = {}
+			local codes = type(playerData) == "table" and playerData.Codes
+			if type(codes) == "table" then
+				for k, v in pairs(codes) do
+					if type(v) == "string" then owned[string.lower(v)] = true end
+					if type(k) == "string" then owned[string.lower(k)] = true end
+				end
+			end
+			local fired = 0
+			for _, entry in ipairs(list) do
+				local tries = state.kcCodeTried[entry.key] or 0
+				if not owned[entry.key] and tries < 2 and bees >= entry.bees then
+					local okGroup = true
+					if entry.group then
+						if state.group == nil then
+							local ok, inGroup = pcall(function() return localPlayer:IsInGroup(3982592) end)
+							state.group = ok and inGroup == true
+						end
+						okGroup = state.group == true
+					end
+					if okGroup then
+						state.kcCodeTried[entry.key] = tries + 1
+						logger.log("Redeeming code:", entry.code)
+						local ok, err = pcall(gameApi.Event, gameApi, "PromoCodeEvent", entry.code)
+						if not ok then logger.warn("Redeem code failed:", entry.code, err) end
+						fired += 1
+						task.wait(1)
+					end
+				end
+			end
+			if fired > 0 then pcall(gameApi.CacheUpdate, gameApi, "Codes") end
+		end
+	end kitcetCodesInit() end
 	remoteData.atlasDefault = remoteData.default
 	remoteData.kitcetRoute = {
 		{ Type = "Codes", Data = { "38217", "BeesBuzz123", "BopMaster", "Connoisseur", "Crawlers", "777", "Nectar", "Roof", "Wax" } },
