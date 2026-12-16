@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v1.1" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.2" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -6906,6 +6906,7 @@ end))
 		home = ui.AddTab("Home", "rbxassetid://10723415903", nil, true),
 		antilag = ui.AddTab("Anti Lag", "rbxassetid://10709782845", true), -- KIT_CET: tab riêng cho giảm lag
 		kcalt = ui.AddTab("Auto Alt", "rbxassetid://10723407389", true), -- KIT_CET: acc phụ tự farm + tự lên đồ
+		kctheme = ui.AddTab("Giao diện", "rbxassetid://10734950309", true), -- KIT_CET: màu + hình theo ý người dùng
 		farming = ui.AddTab("Farming", "rbxassetid://10723407389", true),
 		combat = ui.AddTab("Combat", "rbxassetid://10734975692", true),
 		hop = ui.AddTab("Hop", "rbxassetid://10723407389", true), -- KIT_CET: gom mọi chức năng nhảy server
@@ -54767,11 +54768,12 @@ local qolIcons = {
 		local kc=cfg.rbc.kitcettheme~=false and not cfg.rbc.rainbowui
 		local hue=(cfg.rbc.uihue or 215)/360
 		if cfg.rbc.rainbowui then hue=(os.clock()*(cfg.rbc.rainbowspeed or 10)/360)%1 end
-		if kc then hue=30/360 end
+		if kc then hue=((tonumber(cfg.rbc.kchue) or 30)%360)/360 end
+		local ksat=math.clamp((tonumber(cfg.rbc.kcsat) or 85)/100,0,1)
 		local brightness=math.clamp((cfg.rbc.uibrightness or 100)/100,0.1,1)
-		_G.uicolor=kc and Color3.fromHSV(hue,0.85,0.8*brightness) or Color3.fromHSV(hue,0.66,0.48*brightness)
+		_G.uicolor=kc and Color3.fromHSV(hue,ksat,0.8*brightness) or Color3.fromHSV(hue,0.66,0.48*brightness)
 		self.themeOriginal=self.themeOriginal or setmetatable({}, {__mode="k"})
-		local borderColor=kc and Color3.fromRGB(255,176,46) or Color3.fromHSV((cfg.rbc.outlinehue or 190)/360,1,math.clamp((cfg.rbc.outlinebrightness or 100)/100,0,1))
+		local borderColor=kc and Color3.fromHSV(hue,ksat*0.96,1) or Color3.fromHSV((cfg.rbc.outlinehue or 190)/360,1,math.clamp((cfg.rbc.outlinebrightness or 100)/100,0,1))
 		local outlineOn=cfg.rbc.uioutline or kc
 		local thickness=kc and 1 or (cfg.rbc.outlinethickness or 2)
 		if not self.themeScan or os.clock()-self.themeScan>1 then
@@ -54780,7 +54782,7 @@ local qolIcons = {
 		end
 		for _, object in ipairs(self.themeObjects) do
 			if object.Name=="Title" and object:IsA("TextLabel") and object.Parent and object.Parent.Name=="Bar" then
-				object.TextColor3=kc and Color3.fromRGB(255,214,140) or Color3.fromRGB(255,255,255)
+				object.TextColor3=kc and Color3.fromHSV(hue,ksat*0.53,1) or Color3.fromRGB(255,255,255)
 			end
 			if object:IsA("GuiObject") and object.BackgroundTransparency<1 and not (object.GetAttribute and object:GetAttribute("AtlasPreserveBeeColors")) then
 				local original=self.themeOriginal[object] or object.BackgroundColor3; self.themeOriginal[object]=original
@@ -54788,12 +54790,12 @@ local qolIcons = {
 				if kc then
 					if value>0.35 and value<0.9 then
 						-- màu nhấn (thanh tiêu đề, nút đang bật): vàng cam rực
-						object.BackgroundColor3=Color3.fromHSV(hue,0.85,math.min(1,value*1.7)*brightness)
+						object.BackgroundColor3=Color3.fromHSV(hue,ksat,math.min(1,value*1.7)*brightness)
 					elseif value>=0.9 then
-						object.BackgroundColor3=Color3.fromHSV(hue,0.25,value*brightness)
+						object.BackgroundColor3=Color3.fromHSV(hue,ksat*0.3,value*brightness)
 					else
 						-- nền: xám đen trung tính, hơi ấm (dễ đọc chữ hơn nền nâu)
-						object.BackgroundColor3=Color3.fromHSV(hue,0.12,math.clamp(value*0.95+0.02,0,1)*brightness)
+						object.BackgroundColor3=Color3.fromHSV(hue,ksat*0.14,math.clamp(value*0.95+0.02,0,1)*brightness)
 					end
 				else
 					object.BackgroundColor3=Color3.fromHSV(hue,0.45,value*brightness)
@@ -74544,6 +74546,10 @@ end
 				end
 			end)
 			local v = cfg.misc and cfg.misc.kchomeimg
+			if type(v) == "string" and v ~= "" then src = nil end -- KIT_CET: hình người dùng chọn được ưu tiên hơn file
+			if not src and type(v) == "string" and v ~= "" and state.kcResolveImage then
+				src = state.kcResolveImage(v, "kitcet_home_dl")
+			end
 			if not src and type(v) == "string" and v ~= "" then
 				if string.match(v, "^%d+$") then
 					src = "rbxassetid://" .. v
@@ -78848,7 +78854,7 @@ end
 				glitter.AddDropdown("Allowed Rounds", rounds, nil, nil, "rbc", "glitterrounds", {Multiple=true})
 				local debug_ = controls.debug
 				local Debug = debug_.AddFolder("Debug")
-				local appearance = debug_.AddFolder("GUI Colors and Outlines", true)
+				local appearance = (controls.kctheme or debug_).AddFolder("Màu giao diện (nâng cao)", true)
 				local function restyle() state.rbcCombat:ApplyTheme() end
 				appearance.AddSwitch("Theme KIT_CET (Nhật thực)", restyle, "rbc", "kitcettheme", { Tooltip = "Nền xám đen, điểm nhấn vàng cam, chỉ viền khung ngoài. Bật \"Outline Boxes and Tabs\" nếu muốn viền từng ô. Tắt theme để dùng màu tự chỉnh bên dưới." })
 				do -- KIT_CET: phóng to/thu nhỏ cả giao diện
@@ -78864,6 +78870,137 @@ end
 					appearance.AddSlider("Cỡ giao diện (%)", applyScale, 60, 160, "rbc", "uiscale", { Left = true, Tooltip = "Phóng to cho dễ đọc chữ (100 = mặc định)." })
 					task.defer(applyScale)
 				end
+				do local function kitcetThemeInit()
+					local themeTab = controls.kctheme
+					if not themeTab then return end
+					-- đọc hình: số ID, rbxassetid://, link http(s), hoặc tên file trong workspace của executor
+					state.kcResolveImage = function(v, dlName)
+						if type(v) ~= "string" then return nil end
+						v = v:gsub("^%s+", ""):gsub("%s+$", "")
+						if v == "" then return nil end
+						if string.match(v, "^%d+$") then return "rbxassetid://" .. v end
+						if string.find(v, "rbxassetid://", 1, true) or string.find(v, "rbxthumb://", 1, true) or string.find(v, "rbxasset://", 1, true) then return v end
+						local out = nil
+						if string.match(v, "^https?://") then
+							pcall(function()
+								if not (getcustomasset and writefile) then return end
+								local data = game:HttpGet(v)
+								if type(data) ~= "string" or #data < 32 then return end
+								local ext = string.match(string.lower(v), "%.(jpe?g)") and "jpg" or "png"
+								local fn = (dlName or "kitcet_img_dl") .. "." .. ext
+								writefile(fn, data)
+								out = getcustomasset(fn)
+							end)
+							return out
+						end
+						pcall(function()
+							if getcustomasset and isfile and isfile(v) then out = getcustomasset(v) end
+						end)
+						return out
+					end
+
+					if tonumber(cfg.rbc.kchue) == nil then cfg.rbc.kchue = 30 end
+					if tonumber(cfg.rbc.kcsat) == nil then cfg.rbc.kcsat = 85 end
+					if type(cfg.misc.kcbgimg) ~= "string" then cfg.misc.kcbgimg = "" end
+					if tonumber(cfg.misc.kcbgalpha) == nil then cfg.misc.kcbgalpha = 85 end
+					if cfg.rbc.kcpreset == nil then cfg.rbc.kcpreset = "Cam (KIT_CET)" end
+
+					local presets = {
+						{ "Cam (KIT_CET)", 30, 85 }, { "Vàng", 48, 85 }, { "Đỏ", 0, 80 }, { "Hồng", 330, 60 },
+						{ "Tím", 275, 65 }, { "Xanh dương", 215, 75 }, { "Xanh ngọc", 180, 70 }, { "Xanh lá", 130, 70 },
+						{ "Trắng xám", 0, 0 },
+					}
+					local presetNames = {}
+					for _, pr in ipairs(presets) do table.insert(presetNames, pr[1]) end
+					local hueSlider, satSlider
+					local colorFolder = themeTab.AddFolder("Màu chủ đạo")
+					colorFolder.AddLabel("Chọn màu có sẵn, hoặc kéo Tông màu / Độ đậm để tự pha.")
+					colorFolder.AddDropdown("Màu có sẵn", presetNames, false, function(name, previous)
+						if name == previous then return end -- lúc tải config: giữ màu tự pha
+						for _, pr in ipairs(presets) do
+							if pr[1] == name then
+								cfg.rbc.kchue, cfg.rbc.kcsat = pr[2], pr[3]
+								cfg.rbc.kitcettheme = true
+								cfg.rbc.rainbowui = false
+								if hueSlider and hueSlider.Set then pcall(hueSlider.Set, pr[2]) end
+								if satSlider and satSlider.Set then pcall(satSlider.Set, pr[3]) end
+								break
+							end
+						end
+						pcall(saveConfig)
+						restyle()
+					end, "rbc", "kcpreset")
+					hueSlider = colorFolder.AddSlider("Tông màu (0-360)", restyle, 0, 360, "rbc", "kchue", { Left = true, Tooltip = "0 đỏ, 30 cam, 60 vàng, 120 xanh lá, 180 xanh ngọc, 220 xanh dương, 280 tím, 330 hồng." })
+					satSlider = colorFolder.AddSlider("Độ đậm màu (%)", restyle, 0, 100, "rbc", "kcsat", { Left = true, Tooltip = "0 = trắng xám, 100 = màu rực." })
+					colorFolder.AddSlider("Độ sáng giao diện (%)", restyle, 10, 100, "rbc", "uibrightness", { Left = true })
+					colorFolder.AddButton("Về màu mặc định", function()
+						cfg.rbc.kchue, cfg.rbc.kcsat, cfg.rbc.uibrightness = 30, 85, 100
+						cfg.rbc.kitcettheme, cfg.rbc.rainbowui = true, false
+						pcall(function() hueSlider.Set(30) end)
+						pcall(function() satSlider.Set(85) end)
+						pcall(saveConfig)
+						restyle()
+					end)
+
+					-- hình nền khung script
+					local function applyBg()
+						local win = _G.atlas and _G.atlas:FindFirstChild("Window")
+						if not win then return end
+						local bg = win:FindFirstChild("KitcetBg")
+						local src = state.kcResolveImage(cfg.misc.kcbgimg, "kitcet_bg_dl")
+						if not src then
+							if bg then bg:Destroy() end
+							return
+						end
+						if not bg then
+							bg = Instance.new("ImageLabel")
+							bg.Name = "KitcetBg"
+							bg.BackgroundTransparency = 1
+							bg.Size = UDim2.fromScale(1, 1)
+							bg.ScaleType = Enum.ScaleType.Crop
+							bg.Active = false
+							pcall(function() bg.Interactable = false end)
+							bg.ZIndex = 50
+							bg.Parent = win
+						end
+						bg.Image = src
+						bg.ImageTransparency = math.clamp((tonumber(cfg.misc.kcbgalpha) or 85) / 100, 0, 0.97)
+					end
+					state.kcApplyBg = applyBg
+					local bgFolder = themeTab.AddFolder("Hình nền khung script", true)
+					bgFolder.AddLabel("Dán ID ảnh Roblox, link ảnh (png/jpg), hoặc tên file ảnh trong thư mục workspace của executor (vd: meo.png).")
+					bgFolder.AddTextBox("ID / link / tên file hình nền", function(text)
+						cfg.misc.kcbgimg = text or ""
+						pcall(saveConfig)
+						task.spawn(function()
+							applyBg()
+							local win = _G.atlas and _G.atlas:FindFirstChild("Window")
+							ui.Notify("Hình nền", (win and win:FindFirstChild("KitcetBg")) and "Đã đổi hình nền." or "Không đọc được hình. Kiểm tra lại ID / link / tên file.")
+						end)
+					end, nil, true, { Clear = true, Size = 200 })
+					bgFolder.AddSlider("Độ mờ hình nền (%)", function() task.spawn(applyBg) end, 0, 97, "misc", "kcbgalpha", { Left = true, Tooltip = "Càng cao càng mờ, chữ càng dễ đọc. Nên để 80-90." })
+					bgFolder.AddButton("Xoá hình nền", function()
+						cfg.misc.kcbgimg = ""
+						pcall(saveConfig)
+						applyBg()
+					end)
+					task.delay(2, function() pcall(applyBg) end)
+
+					-- hình tab Home
+					local homeFolder = themeTab.AddFolder("Hình tab Home", true)
+					homeFolder.AddLabel("Hình hiện ở đầu tab Home. Để trống = hình mặc định KIT_CET.")
+					homeFolder.AddTextBox("ID / link / tên file hình Home", function(text)
+						cfg.misc.kchomeimg = text or ""
+						pcall(saveConfig)
+						if state.kcHomeImageApply then task.spawn(state.kcHomeImageApply) end
+						ui.Notify("Hình tab Home", (text and text ~= "") and "Đã đổi hình." or "Dùng lại hình mặc định.")
+					end, nil, true, { Clear = true, Size = 200 })
+					homeFolder.AddButton("Dùng lại hình mặc định", function()
+						cfg.misc.kchomeimg = ""
+						pcall(saveConfig)
+						if state.kcHomeImageApply then task.spawn(state.kcHomeImageApply) end
+					end)
+				end kitcetThemeInit() end
 				appearance.AddSwitch("Rainbow GUI", restyle, "rbc", "rainbowui")
 				appearance.AddSlider("Rainbow Speed (degrees/sec)", restyle, 1, 90, "rbc", "rainbowspeed", {Left=true})
 				appearance.AddSlider("GUI Brightness", restyle, 10, 100, "rbc", "uibrightness", {Left=true})
