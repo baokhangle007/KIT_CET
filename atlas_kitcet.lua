@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v0.8" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v0.9" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -6905,6 +6905,7 @@ end))
 	controls = {
 		home = ui.AddTab("Home", "rbxassetid://10723415903", nil, true),
 		antilag = ui.AddTab("Anti Lag", "rbxassetid://10709782845", true), -- KIT_CET: tab riêng cho giảm lag
+		kcalt = ui.AddTab("Auto Alt", "rbxassetid://10723407389", true), -- KIT_CET: acc phụ tự farm + tự lên đồ
 		farming = ui.AddTab("Farming", "rbxassetid://10723407389", true),
 		combat = ui.AddTab("Combat", "rbxassetid://10734975692", true),
 		hop = ui.AddTab("Hop", "rbxassetid://10723407389", true), -- KIT_CET: gom mọi chức năng nhảy server
@@ -80153,6 +80154,82 @@ Are you sure you want to enable it?]])
 				end
 				antiLagFolder.AddSlider("FPS khi rời cửa sổ Roblox", function() superLagApplyFocus() end, 3, 30, "antilag", "superbgfps", { Left = true })
 				antiLagFolder.AddSlider("Tự bật khi RAM quá (MB, 0 = tắt)", nil, 0, 6000, "antilag", "superautoram", { Left = true })
+				state.kcMaxLag = maxLagFn
+
+				-- KIT_CET: tab Auto Alt (acc phụ tự farm + tự lên đồ)
+				do local function kitcetAltInit()
+					if type(cfg.kcalt) ~= "table" then cfg.kcalt = {} end
+					local altCfg = cfg.kcalt
+					if altCfg.enabled == nil then altCfg.enabled = false end
+					if altCfg.quest == nil then altCfg.quest = true end
+					if altCfg.lowgfx == nil then altCfg.lowgfx = false end
+					if altCfg.field == nil then altCfg.field = "Dandelion Field" end
+					local function findCtl(name)
+						if controls[name] and type(controls[name]) == "table" and controls[name].Set then return controls[name] end
+						local e = _G.KitcetCtl and _G.KitcetCtl[string.lower(name)]
+						return e and e.api
+					end
+					local function setOn(name, current)
+						if current then return false end
+						local c = findCtl(name)
+						if c then pcall(c.Set, true) return true end
+						return false
+					end
+					local statusLabel
+					local function apply(notify)
+						if not altCfg.enabled or state.stop then return end
+						local changed = 0
+						local af = cfg.autofarm or {}
+						if (af.field1 == nil or af.field1 == "None" or af.field1 == "") and altCfg.field ~= "None" then
+							af.field1 = altCfg.field
+							if controls.Field and controls.Field.SetValue then pcall(controls.Field.SetValue, altCfg.field) end
+							changed += 1
+						end
+						if setOn("Autofarm", af.enabled) then changed += 1 end
+						if setOn("Auto Sprinkler", af.autosprinkler) then changed += 1 end
+						if setOn("Auto Dig", af.autodig) then changed += 1 end
+						if setOn("Auto Progression", cfg.toys and cfg.toys.prog) then changed += 1 end
+						if altCfg.quest and setOn("Auto Quest", cfg.autoquest and cfg.autoquest.enabled) then changed += 1 end
+						if changed > 0 then
+							pcall(saveConfig)
+							if notify then ui.Notify("Auto Alt", "Đã bật " .. changed .. " chức năng cho acc phụ: farm, nộp mật, đặt sprinkler, tự lên đồ" .. (altCfg.quest and ", làm quest." or ".")) end
+						end
+						if statusLabel then
+							pcall(function()
+								statusLabel.Text = "Trạng thái: BẬT | Field: " .. tostring(af.field1) .. " | Bee: " .. tostring(state.bees or "?")
+							end)
+						end
+					end
+					local altFolder = controls.kcalt.AddFolder("Acc phụ tự farm + tự lên đồ")
+					altFolder.AddLabel("Bật trên acc phụ: script tự bật Autofarm (farm + nộp mật), Auto Sprinkler, Auto Dig, Auto Progression (mua đồ, trứng, ô tổ, nhập code) và Auto Quest.\nNên chọn Target Build ở tab Progression trước.")
+					statusLabel = altFolder.AddLabel("Trạng thái: TẮT")
+					altFolder.AddSwitch("Bật chế độ Acc phụ", function(v)
+						if v then
+							task.spawn(function()
+								apply(true)
+								if altCfg.lowgfx and state.kcMaxLag then pcall(state.kcMaxLag) end
+							end)
+						elseif statusLabel then
+							pcall(function() statusLabel.Text = "Trạng thái: TẮT (các chức năng đã bật vẫn giữ, tắt tay nếu muốn)" end)
+						end
+					end, "kcalt", "enabled")
+					altFolder.AddDropdown("Field khi chưa chọn field", { "Dandelion Field", "Sunflower Field", "Mushroom Field", "Blue Flower Field", "Clover Field", "Bamboo Field", "Spider Field", "Strawberry Field", "Pineapple Patch", "Pine Tree Forest" }, false, nil, "kcalt", "field")
+					altFolder.AddSwitch("Làm quest", nil, "kcalt", "quest", { Tooltip = "Bật Auto Quest cùng lúc. Tắt nếu chỉ muốn farm và mua đồ." })
+					altFolder.AddSwitch("Giảm lag hết cỡ khi bật", nil, "kcalt", "lowgfx", { Tooltip = "Khi bật chế độ Acc phụ thì bấm luôn nút \"Giảm lag hết cỡ\" ở tab Anti Lag. Hợp khi chạy nhiều acc một máy." })
+					-- Giữ các chức năng luôn bật (sau rejoin, sau khi lỡ tắt)
+					task.spawn(function()
+						task.wait(8)
+						local first = true
+						while cfg and state do
+							if altCfg.enabled and not state.stop then
+								pcall(apply, first)
+								if first and altCfg.lowgfx and state.kcMaxLag then pcall(state.kcMaxLag) end
+								first = false
+							end
+							task.wait(30)
+						end
+					end)
+				end kitcetAltInit() end
 
 				-- Đo FPS / RAM / ping để thấy hiệu quả
 				local perfLabel = antiLagFolder.AddLabel("FPS: – | RAM: – | Ping: –")
