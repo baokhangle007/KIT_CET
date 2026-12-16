@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v1.3" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.4" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -70034,6 +70034,14 @@ end
             end
             if not emptyCell then return false end
             local eggName = eggType == "Basic" and "Basic" or eggType .. "Bee"
+            -- KIT_CET: ô trống ưu tiên trứng Silver (ra ong Rare) nếu có
+            if eggType == "Basic" and not (type(cfg.kcegg) == "table" and cfg.kcegg.silver == false) then
+                local eggStock = gameApi:Cache("Eggs") or {}
+                local keep = type(cfg.kcegg) == "table" and tonumber(cfg.kcegg.keepsilver) or 0
+                for _, silverName in ipairs({ "Silver", "SilverEgg" }) do
+                    if (tonumber(eggStock[silverName]) or 0) > keep then eggName = silverName break end
+                end
+            end
             if ((gameApi:Cache("Eggs") or {})[eggName] or 0) < 1 then return false end
             if distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9 then
                 goTo(localPlayer.SpawnPos.Value.Position, "Hive")
@@ -80585,7 +80593,7 @@ Are you sure you want to enable it?]])
 					if eggCfg.enabled == nil then eggCfg.enabled = false end
 					if eggCfg.silver == nil then eggCfg.silver = true end
 					if eggCfg.basic == nil then eggCfg.basic = true end
-					if eggCfg.replacebasic == nil then eggCfg.replacebasic = true end
+					if eggCfg.replacebasic == nil or eggCfg.replacebasicv1 == nil then eggCfg.replacebasic = false; eggCfg.replacebasicv1 = true end
 					if tonumber(eggCfg.keepsilver) == nil then eggCfg.keepsilver = 0 end
 					if tonumber(eggCfg.keepbasic) == nil then eggCfg.keepbasic = 0 end
 					local eggStatus
@@ -80657,7 +80665,7 @@ Are you sure you want to enable it?]])
 						return nil
 					end
 					local eggFolder = controls.kcalt.AddFolder("Dùng trứng Silver / Basic nâng ong")
-					eggFolder.AddLabel("Ô trống: ấp trứng Silver trước (ra ong Rare), hết Silver thì ấp Basic.\nOng Basic thường được thay bằng ong Rare từ trứng Silver. Gifted Basic luôn được giữ.")
+					eggFolder.AddLabel("Ô trống: ấp trứng Silver trước (ra ong Rare), hết Silver thì ấp Basic.\nAuto Progression cũng ấp Silver vào ô trống trước. Tuỳ chọn: thay ong Basic bằng Silver.")
 					eggStatus = eggFolder.AddLabel("Trạng thái: tắt")
 					eggFolder.AddSwitch("Tự dùng trứng nâng ong", function(v)
 						pcall(function() eggStatus.Text = v and "Trạng thái: đang chờ" or "Trạng thái: tắt" end)
