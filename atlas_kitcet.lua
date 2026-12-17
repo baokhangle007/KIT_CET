@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b69" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b70" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -52736,7 +52736,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					if os.clock() - (k.Name == true and k.Start or dupedtoken.time) > 2 then
 						if not opts.dupedtokensquest then
 							if not tokenPriority.duped[string.match(k.Name == true and k.Icon or dupedtoken.decal.Texture, "%d+")] then
-
+								continue -- KIT_CET: bản giải mã mất lệnh này -> trước đây nhặt MỌI duped token, bỏ qua "Allowed Duped Tokens"
 							end
 						end
 
