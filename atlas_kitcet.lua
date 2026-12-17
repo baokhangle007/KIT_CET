@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b39" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b40" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -75159,7 +75159,8 @@ do
 		local own=localPlayer.Name..".json"
 		pcall(function()
 			if not isfile("atlas/"..own) then
-				local seed=(isfile("atlas/Preset 1.json") and readfile("atlas/Preset 1.json")) or (isfile("atlas/default.json") and readfile("atlas/default.json"))
+				-- acc mới bắt đầu với mọi chức năng TẮT (cài đặt gốc của script)
+				local seed=isfile("atlas/default.json") and readfile("atlas/default.json")
 				if seed then writefile("atlas/"..own,seed) end
 			end
 		end)
@@ -79169,6 +79170,18 @@ more accurate dodging]],
 					end
 				end, 86)
 
+				Settings.AddButton("Tắt hết (về mặc định)", function()
+					-- KIT_CET: đưa config của acc này về cài đặt gốc (mọi chức năng tắt) rồi chạy lại script
+					if not isfile("atlas/default.json") then ui.Notify("Config", "Không tìm thấy cài đặt gốc") return end
+					configStore.ready = false
+					pcall(function() writefile("atlas/" .. state.config .. ".json", readfile("atlas/default.json")) end)
+					pcall(function() if isfile("atlas/" .. state.config .. ".json.bak") then delfile("atlas/" .. state.config .. ".json.bak") end end)
+					ui.Notify("Config", "Đã tắt hết, đang chạy lại script…")
+					_G.AtlasByBlubRequestedConfig = state.config .. ".json"
+					task.wait(0.5)
+					loadstring(game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua"))()
+				end, 170)
+
 				Settings.AddHorizontalAlignment(10)
 
 				Settings.AddDropdown("Create Config", { "Default", "Blue", "Red" }, nil, function(presetType)
@@ -80936,7 +80949,7 @@ Are you sure you want to enable it?]])
 
 				-- ===== KIT_CET: Ẩn thông báo nhặt đồ ở góc màn hình ("+1 Blueberry (from ...)") =====
 				do
-					if cfg.antilag.hidealerts == nil then cfg.antilag.hidealerts = true end
+					if cfg.antilag.hidealerts == nil then cfg.antilag.hidealerts = false end
 					local function alertsFrame()
 						local sg = localPlayer.PlayerGui:FindFirstChild("ScreenGui")
 						return sg and sg:FindFirstChild("Alerts")
