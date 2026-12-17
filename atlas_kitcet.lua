@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b37" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b38" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -251,7 +251,7 @@ local cfg = {
   pbpurchase=true,pbquests=true,pbcombat=true,pbtoys=true,pbhive=true,pbplanters=true,pbfarming=false,
  },
 	vars = {
-		antislide = true,
+		antislide = false,
 		playerdensity = 2,
 		walkspeedenabled = false,
 		walkspeed = 45,
@@ -75157,6 +75157,11 @@ do
 	state.config=filename:gsub("%.json$","")
 	local loaded=configStore:Read("atlas/"..filename)
 	if loaded then mergeTable(cfg,loaded) end
+	-- KIT_CET: Anti-Slide phanh nhân vật ở mỗi điểm -> farm bị khựng; tắt 1 lần cho mọi config cũ (bật lại tay được)
+	if type(cfg.vars) == "table" and not cfg.vars.kcantislideoffv1 then
+		cfg.vars.kcantislideoffv1 = true
+		cfg.vars.antislide = false
+	end
 	-- KIT_CET: dự phòng - nếu phần khởi động bị lỗi giữa chừng thì cài đặt vẫn được lưu (trước đây mất hết khi mở lại)
 	task.delay(25, function()
 		if cfg and state and not configStore.ready then
@@ -78897,7 +78902,7 @@ more accurate dodging]],
 			do
 				local config = controls.config
 				local Movement = config.AddFolder("Movement")
-                Movement.AddSwitch("Anti-Slide Movement", nil, "vars", "antislide", {Tooltip="Adjust character density/friction and damp grounded sideways drift and overshoot. Applies across walking activities and respawns."})
+                Movement.AddSwitch("Anti-Slide Movement", nil, "vars", "antislide", {Tooltip="Chống trượt: phanh nhân vật khi gần tới điểm đến (đỡ trượt quá đà).\nBật lên thì di chuyển chính xác hơn nhưng khựng khựng. Mặc định TẮT cho mượt như Atlas 1.2."})
                 Movement.AddSlider("Player Density", nil, 0.1, 5, "vars", "playerdensity", {Left=true,Decimal=true})
 				local Settings = config.AddFolder("Settings", true)
 				local cannonSwitch = nil
