@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b23" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b24" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -3364,6 +3364,11 @@ end))
 	Frame2.Position = UDim2.new(0, 0, 0.85, 0)
 	Frame2.Size = UDim2.new(1, 0, 0, 4)
 	Frame2.Parent = Frame
+	if _G.KitcetModernUI then
+		Frame.BackgroundColor3 = Color3.fromRGB(19, 26, 41)
+		Frame2.Position = UDim2.new(0, 0, 1, -2)
+		Frame2.Size = UDim2.new(1, 0, 0, 2)
+	end
 	local TextButton = Instance.new("TextButton")
 	TextButton.AutoButtonColor = false
 	TextButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -3469,8 +3474,21 @@ end))
 	local Frame5 = Instance.new("Frame")
 	Frame5.Name = "Box"
 	Frame5.BackgroundTransparency = 1
+	uiParts.kcHover = function(obj)
+		if not _G.KitcetModernUI or not obj or obj:FindFirstChild("KcHover") then return end
+		local stroke = Instance.new("UIStroke")
+		stroke.Name = "KcHover"
+		stroke.Color = Color3.fromRGB(70, 92, 140)
+		stroke.Thickness = 1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Enabled = false
+		stroke.Parent = obj
+		obj.MouseEnter:Connect(function() stroke.Enabled = true end)
+		obj.MouseLeave:Connect(function() stroke.Enabled = false end)
+	end
 	uiParts.kcTile = function(frame, height)
 		if not _G.KitcetModernUI or not frame then return end
+		uiParts.kcHover(frame)
 		frame.Size = UDim2.new(1, -10, 0, height)
 		frame.BackgroundTransparency = 0
 		frame.BackgroundColor3 = Color3.fromRGB(22, 29, 44)
@@ -4203,6 +4221,55 @@ end))
 		local indicator = clone.Indicator
 		clone.Title.Text = "Kit_Ket"
 		if uiParts.kcChevron then pcall(uiParts.kcChevron, clone:FindFirstChild("Indicator")) end
+		if _G.KitcetModernUI then
+			pcall(function()
+				clone.Title.Position = UDim2.new(0, 32, 0, 0)
+				local logo = Instance.new("ImageLabel")
+				logo.Name = "KcLogo"
+				logo.BackgroundColor3 = Color3.fromRGB(201, 180, 154)
+				logo.BorderSizePixel = 0
+				logo.ScaleType = Enum.ScaleType.Crop
+				logo.Size = UDim2.new(0, 19, 0, 19)
+				logo.Position = UDim2.new(0, 8, 0.5, -9.5)
+				logo:SetAttribute("AtlasPreserveBeeColors", true)
+				logo.Parent = clone
+				local logoCorner = Instance.new("UICorner")
+				logoCorner.CornerRadius = UDim.new(0, 5)
+				logoCorner.Parent = logo
+				task.spawn(function()
+					pcall(function()
+						if not (getcustomasset and isfile and writefile) then return end
+						local fn = "kitcet_home_default2.png"
+						if not isfile(fn) then
+							local data = game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png")
+							if type(data) == "string" and string.sub(data, 2, 4) == "PNG" then writefile(fn, data) end
+						end
+						if isfile(fn) then logo.Image = getcustomasset(fn) end
+					end)
+				end)
+				local pill = Instance.new("TextLabel")
+				pill.Name = "KcStatus"
+				pill.AutomaticSize = Enum.AutomaticSize.X
+				pill.Size = UDim2.new(0, 0, 0, 16)
+				pill.Position = UDim2.new(0, 98, 0.5, -8)
+				pill.BackgroundColor3 = Color3.fromRGB(40, 46, 60)
+				pill.BorderSizePixel = 0
+				pill.Font = Enum.Font.GothamMedium
+				pill.TextSize = 11
+				pill.TextColor3 = Color3.fromRGB(170, 178, 196)
+				pill.Text = "● Đang nghỉ"
+				pill:SetAttribute("AtlasPreserveBeeColors", true)
+				pill.Parent = clone
+				local pillCorner = Instance.new("UICorner")
+				pillCorner.CornerRadius = UDim.new(1, 0)
+				pillCorner.Parent = pill
+				local pillPad = Instance.new("UIPadding")
+				pillPad.PaddingLeft = UDim.new(0, 8)
+				pillPad.PaddingRight = UDim.new(0, 8)
+				pillPad.Parent = pill
+				uiParts.kcStatusPill = pill
+			end)
+		end
 		clone.Parent = ImageLabel
 
 		local windowExpanded = true
@@ -4216,7 +4283,7 @@ end))
 				indicator.Rotation = windowExpanded and 90 or 180
 				-- KIT_CET: thu nhỏ thì ẩn hẳn nội dung (khung tab có chiều cao âm sẽ lộ ra dưới thanh tiêu đề)
 				for _, child in ipairs(ImageLabel:GetChildren()) do
-					if child.Name == "Tab" or child.Name == "TabButtons" or child.Name == "KitcetBg" then
+					if child.Name == "Tab" or child.Name == "TabButtons" or child.Name == "KitcetBg" or child.Name == "KcFooter" then
 						child.Visible = windowExpanded
 					end
 				end
@@ -4442,7 +4509,7 @@ end))
 		ScrollingFrame2.Size = UDim2.new(1, -95, 1, -30)
 		if _G.KitcetModernUI then
 			ScrollingFrame2.Position = UDim2.new(0, 8, 0, 66)
-			ScrollingFrame2.Size = UDim2.new(1, -16, 1, -70)
+			ScrollingFrame2.Size = UDim2.new(1, -16, 1, -96)
 		end
 		uiParts[tabName] = ScrollingFrame2
 		local UIPadding3 = Instance.new("UIPadding")
@@ -4503,7 +4570,7 @@ end))
 			ScrollingFrame2.Size = UDim2.new(0.5, -47.5, 1, -30)
 			if _G.KitcetModernUI then
 				ScrollingFrame3.Position = UDim2.new(0.5, 4, 0, 66)
-				ScrollingFrame2.Size = UDim2.new(0.5, -12, 1, -70)
+				ScrollingFrame2.Size = UDim2.new(0.5, -12, 1, -96)
 			end
 			ScrollingFrame3.Size = ScrollingFrame2.Size
 			local UIPadding4 = Instance.new("UIPadding")
@@ -4574,6 +4641,48 @@ end))
 			if uiParts.kcChevron then pcall(uiParts.kcChevron, clone4.TextButton.Indicator) end
 			local textButton = clone4.TextButton
 			local box = clone4.Box
+			if _G.KitcetModernUI then
+				pcall(function()
+					uiParts.kcHover(textButton)
+					local pad = textButton:FindFirstChildOfClass("UIPadding")
+					if pad then pad.PaddingLeft = UDim.new(0, 26) end
+					local icon = Instance.new("ImageLabel")
+					icon.Name = "KcIcon"
+					icon.BackgroundTransparency = 1
+					icon.Image = image or ""
+					icon.ImageColor3 = Color3.fromRGB(120, 160, 255)
+					icon.Size = UDim2.new(0, 14, 0, 14)
+					icon.Position = UDim2.new(0, -18, 0.5, -7)
+					icon.Parent = textButton
+					local count = Instance.new("TextLabel")
+					count.Name = "KcCount"
+					count.BackgroundTransparency = 1
+					count.Font = Enum.Font.Gotham
+					count.TextSize = 11
+					count.TextColor3 = Color3.fromRGB(138, 149, 171)
+					count.TextXAlignment = Enum.TextXAlignment.Right
+					count.Size = UDim2.new(0, 60, 1, 0)
+					count.Position = UDim2.new(1, -96, 0, 0)
+					count.Text = ""
+					count.Parent = textButton
+					local pending = false
+					local function recount()
+						if pending then return end
+						pending = true
+						task.delay(0.5, function()
+							pending = false
+							local n = 0
+							for _, child in ipairs(box:GetChildren()) do
+								if child:IsA("GuiObject") and child.Visible and child.Name ~= "Label" then n += 1 end
+							end
+							count.Text = n > 0 and (n .. " mục") or ""
+						end)
+					end
+					box.ChildAdded:Connect(recount)
+					box.ChildRemoved:Connect(recount)
+					recount()
+				end)
+			end
 
 			if _G.background then
 				clone4.BackgroundColor3 = color_2
@@ -4902,6 +5011,7 @@ end))
 					textButton2.BackgroundColor3 = Color3.fromRGB(22, 29, 44)
 					if textButton2:FindFirstChild("UICorner") then textButton2.UICorner.CornerRadius = UDim.new(0, 10) end
 					indicator.Position = UDim2.new(1, -28, 0.5, -7.5)
+					uiParts.kcHover(textButton2)
 					box2.Position = UDim2.new(0, 0, 0, 34)
 					box2.Size = UDim2.new(1, 0, 1, -30)
 				end
@@ -79316,6 +79426,66 @@ end
 							end
 						end
 					end)
+
+					-- ===== thanh trạng thái dưới đáy + chấm trạng thái trên thanh tiêu đề =====
+					if _G.KitcetModernUI then
+						task.spawn(function()
+							local win = _G.atlas and _G.atlas:FindFirstChild("Window")
+							if not win then return end
+							local footer = Instance.new("Frame")
+							footer.Name = "KcFooter"
+							footer.BackgroundColor3 = Color3.fromRGB(19, 26, 41)
+							footer.BorderSizePixel = 0
+							footer.Position = UDim2.new(0, 0, 1, -24)
+							footer.Size = UDim2.new(1, 0, 0, 24)
+							footer.ZIndex = 1
+							footer.Parent = win
+							local function footText(align, pos, size)
+								local t = Instance.new("TextLabel")
+								t.BackgroundTransparency = 1
+								t.Font = Enum.Font.Gotham
+								t.TextSize = 11
+								t.TextColor3 = Color3.fromRGB(150, 160, 182)
+								t.TextXAlignment = align
+								t.Position = pos
+								t.Size = size
+								t.ZIndex = 1
+								t.Text = ""
+								t.Parent = footer
+								return t
+							end
+							local left = footText(Enum.TextXAlignment.Left, UDim2.new(0, 14, 0, 0), UDim2.new(0.34, -14, 1, 0))
+							local mid = footText(Enum.TextXAlignment.Center, UDim2.new(0.34, 0, 0, 0), UDim2.new(0.32, 0, 1, 0))
+							local right = footText(Enum.TextXAlignment.Right, UDim2.new(0.66, 0, 0, 0), UDim2.new(0.34, -14, 1, 0))
+							while cfg and state and footer.Parent do
+								pcall(function()
+									local elapsed = os.clock() - (state.start or os.clock())
+									local gained = localPlayer.CoreStats.Honey.Value - (state.honeyatstart or localPlayer.CoreStats.Honey.Value)
+									left.Text = "Mật/giờ: " .. formatNumber(gained / math.max(1, elapsed) * 3600)
+									mid.Text = "Thời gian: " .. formatTime(elapsed)
+									right.Text = state.kcPerfText and string.gsub(state.kcPerfText(), " | RAM [^|]*|", " |") or ""
+								end)
+								pcall(function()
+									local pill = uiParts.kcStatusPill
+									if not pill then return end
+									if state.stop then
+										pill.Text = "■ Đã dừng"
+										pill.BackgroundColor3 = Color3.fromRGB(66, 28, 34)
+										pill.TextColor3 = Color3.fromRGB(255, 140, 140)
+									elseif cfg.autofarm and cfg.autofarm.enabled then
+										pill.Text = "● Đang farm"
+										pill.BackgroundColor3 = Color3.fromRGB(26, 58, 42)
+										pill.TextColor3 = Color3.fromRGB(127, 224, 165)
+									else
+										pill.Text = "● Đang nghỉ"
+										pill.BackgroundColor3 = Color3.fromRGB(40, 46, 60)
+										pill.TextColor3 = Color3.fromRGB(170, 178, 196)
+									end
+								end)
+								task.wait(1)
+							end
+						end)
+					end
 
 					-- hình nền khung script
 					local function applyBg()
