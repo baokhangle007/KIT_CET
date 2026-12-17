@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b61" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b62" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -59986,8 +59986,36 @@ end
 			return true
 		end
 
+		-- KIT_CET: có lúc CoreStats.Capacity lớn hơn sức chứa thật (vd 54k / 182M) nên script tưởng túi còn trống,
+		-- game thì báo "Pollen container full" liên tục -> không về tổ đổi mật, đứng ở field không lấy được phấn.
+		-- Thấy game báo túi đầy thì coi như túi 100% để đi đổi mật.
+		do
+			pcall(function()
+				local pg = localPlayer:WaitForChild("PlayerGui", 10)
+				if not pg or state.kcBagFullWatch then return end
+				state.kcBagFullWatch = true
+				local function check(obj)
+					if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and string.find(string.lower(obj.Text), "container full", 1, true) then
+						state.kcBagFullAt = os.clock()
+					end
+				end
+				connections:Add("kc_bagfull", pg.DescendantAdded:Connect(function(obj)
+					if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+						task.defer(function() pcall(check, obj) end)
+					end
+				end))
+			end)
+		end
+
 		bagPercent = function()
 			local bagFillPercent = localPlayer.CoreStats.Pollen.Value / localPlayer.CoreStats.Capacity.Value * 100
+			if state.kcBagFullAt and os.clock() - state.kcBagFullAt < 8 then
+				if not state.kcBagFullLogged or os.clock() - state.kcBagFullLogged > 60 then
+					state.kcBagFullLogged = os.clock()
+					logger.warn("Game báo túi phấn đầy (script đọc " .. math.floor(bagFillPercent) .. "%) -> về tổ đổi mật")
+				end
+				bagFillPercent = math.max(bagFillPercent, 100)
+			end
 
 			if cfg.convert.waitBeforeConverting then
 				if not state.lastfullbag and cfg.convert.convertHoneyAt <= bagFillPercent then
