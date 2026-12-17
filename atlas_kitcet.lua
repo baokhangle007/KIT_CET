@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b1" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b2" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -80384,7 +80384,7 @@ Are you sure you want to enable it?]])
 				end, "antilag", "superflowers", { Tooltip = "Xoá hoa để giảm RAM rất nhiều.\nTự bỏ qua nếu bạn bật farm lá, Flower Health Routing hoặc quest kiến.\nTắt cái này nếu muốn nhìn thấy hoa (cần rejoin để hoa hiện lại)." })
 
 				-- ===== KIT_CET: thêm cho Super Anti Lag =====
-				antiLagFolder.AddSwitch("Ultra (đồ hoạ thấp nhất)", function(enabled)
+				antiLagFolder.AddSwitch("Đồ họa siêu thấp", function(enabled)
 					if enabled and superLag.on then
 						-- áp ngay lên map hiện tại (quét từng đợt cho đỡ đơ)
 						task.spawn(function()
@@ -80397,7 +80397,7 @@ Are you sure you want to enable it?]])
 							end
 						end)
 					elseif not enabled and superLag.on then
-						ui.Notify("Ultra", "Đã tắt. Vật liệu/hình dán đã đổi sẽ trở lại khi rejoin.")
+						ui.Notify("Đồ họa siêu thấp", "Đã tắt. Vật liệu/hình dán đã đổi sẽ trở lại khi rejoin.")
 					end
 				end, "antilag", "superultra", { Tooltip = "Cần bật Super Anti Lag. Thêm:\n- mọi vật thành nhựa trơn, xoá hình dán (giữ token, hoa, tổ mình)\n- tắt bóng toàn cảnh, ánh sáng kiểu cũ nhẹ nhất\n- nước phẳng, không sóng không phản chiếu\nMap trông đơn giản như khối màu nhưng farm vẫn chạy bình thường." })
 				antiLagFolder.AddSwitch("Tắt âm thanh", function(enabled)
@@ -80489,7 +80489,7 @@ Are you sure you want to enable it?]])
 				end
 
 				local maxLagFn
-				antiLagFolder.AddButton("Giảm lag hết cỡ (bật tất cả)", function() maxLagFn() end)
+				antiLagFolder.AddButton("Bật tất cả giảm lag", function() maxLagFn() end, 170)
 				maxLagFn = function()
 					local function findCtl(name)
 						if controls[name] and controls[name].Set then return controls[name] end
@@ -80497,7 +80497,7 @@ Are you sure you want to enable it?]])
 						return e and e.api
 					end
 					local function on(name) local c = findCtl(name) if c then pcall(c.Set, true) end end
-					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Precise Targets", "Hide Marks", "Hide Bees", "Destroy Balloons", "Destroy Textures", "Destroy Decorations", "Hide Other Players", "Super Anti Lag", "Super Remove Flowers", "Ultra (đồ hoạ thấp nhất)", "Tắt âm thanh", "Xoá hết hiệu ứng" }) do
+					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Precise Targets", "Hide Marks", "Hide Bees", "Destroy Balloons", "Destroy Textures", "Destroy Decorations", "Hide Other Players", "Super Anti Lag", "Super Remove Flowers", "Đồ họa siêu thấp", "Tắt âm thanh", "Xoá hết hiệu ứng" }) do
 						on(name)
 						task.wait()
 					end
@@ -80505,7 +80505,7 @@ Are you sure you want to enable it?]])
 					pcall(function() controls["Super Lag View Distance"].Set(100) end)
 					local bg = findCtl("FPS khi rời cửa sổ Roblox")
 					if bg then pcall(bg.Set, 5) end
-					ui.Notify("Giảm lag hết cỡ", "Đã bật mọi chế độ giảm lag, FPS 20, tầm nhìn 100, đồ hoạ mức thấp nhất.\nVẫn còn lag thì bật thêm \"Disable 3D Rendering\" (tắt hình hoàn toàn).")
+					ui.Notify("Bật tất cả giảm lag", "Đã bật mọi chế độ giảm lag, FPS 20, tầm nhìn 100, đồ hoạ mức thấp nhất.\nVẫn còn lag thì bật thêm \"Disable 3D Rendering\" (tắt hình hoàn toàn).")
 				end
 				antiLagFolder.AddSlider("FPS khi rời cửa sổ Roblox", function() superLagApplyFocus() end, 3, 30, "antilag", "superbgfps", { Left = true })
 				antiLagFolder.AddSlider("Tự bật khi RAM quá (MB, 0 = tắt)", nil, 0, 6000, "antilag", "superautoram", { Left = true })
@@ -80897,7 +80897,7 @@ Are you sure you want to enable it?]])
 							end
 						end
 					end)
-					altFolder.AddSwitch("Giảm lag hết cỡ khi bật", nil, "kcalt", "lowgfx", { Tooltip = "Khi bật chế độ Acc phụ thì bấm luôn nút \"Giảm lag hết cỡ\" ở tab Anti Lag. Hợp khi chạy nhiều acc một máy." })
+					altFolder.AddSwitch("Bật tất cả giảm lag khi bật", nil, "kcalt", "lowgfx", { Tooltip = "Khi bật chế độ Acc phụ thì bấm luôn nút \"Bật tất cả giảm lag\" ở tab Anti Lag. Hợp khi chạy nhiều acc một máy." })
 					-- Giữ các chức năng luôn bật (sau rejoin, sau khi lỡ tắt)
 					task.spawn(function()
 						task.wait(8)
