@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b51" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b52" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -80545,6 +80545,10 @@ Are you sure you want to enable it?]])
 						local folder = workspace:FindFirstChild(name)
 						if folder then table.insert(keep, folder) end
 					end
+					-- KIT_CET: duped token (token nhân đôi) nằm trong workspace.Camera.DupedTokens -> giữ nguyên,
+					-- trước đây Đồ họa siêu thấp xoá hình dán của nó nên script không nhận ra token, đứng đơ không nhặt
+					local cam = workspace.CurrentCamera or workspace:FindFirstChild("Camera")
+					if cam then table.insert(keep, cam) end
 					local toys = workspace:FindFirstChild("Toys")
 					if toys then
 						for _, name in ipairs({ "Sticker Printer", "Sticker Stack" }) do
@@ -80987,6 +80991,7 @@ Are you sure you want to enable it?]])
 						local cls = inst.ClassName
 						if FX[cls] then
 							if inst.Name == "PuffshroomSpores" or inst:FindFirstAncestor("AtlasQOLMarker") then return end
+							if workspace.CurrentCamera and inst:IsDescendantOf(workspace.CurrentCamera) then return end -- KIT_CET: không đụng duped token
 							pcall(function() inst:Destroy() end)
 						elseif cls == "Explosion" then
 							pcall(function() inst.Visible = false; inst.BlastPressure = 0 end)
