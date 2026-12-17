@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b57" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b58" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -7534,7 +7534,7 @@ end))
 			return Vector3.new(position.X + math.random(-x / 2, x / 2), y, z2 + math.random(-z / 2, z / 2))
 		end
 
-		if widen and kcMargin <= 0 then -- KIT_CET: đang giữ cách mép thì không nới ra ngoài field
+		if widen then -- KIT_CET: giữ như Atlas gốc (không tìm được điểm trống thì nới vùng tìm ra), tránh đứng khựng
 			x += 20
 			z += 20
 		end
