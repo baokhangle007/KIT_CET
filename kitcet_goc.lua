@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g5" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g6" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -76699,6 +76699,12 @@ which bees and get all 3 targets if
 				end, "toys", "hiddenstickers", { Tween = true })
 			end
 
+-- KIT_CET: tắt Auto Playbook 1 lần cho mọi config (nó tự bật/tắt nhiều thứ, tự chọn field). Muốn dùng thì tự bật lại ở tab Progression.
+if cfg.progression and not cfg.progression.kcpboffv1 then
+    cfg.progression.autoplaybook = false
+    cfg.progression.kcpboffv1 = true
+    pcall(saveConfig)
+end
 do
     local pb = state.bluePlaybook
     local pbFolder = controls.progression.AddFolder("Build Profile & Playbook")
