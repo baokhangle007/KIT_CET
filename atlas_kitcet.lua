@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b29" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b30" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -55139,8 +55139,8 @@ local qolIcons = {
 		local kc=cfg.rbc.kitcettheme~=false and not cfg.rbc.rainbowui
 		local hue=(cfg.rbc.uihue or 215)/360
 		if cfg.rbc.rainbowui then hue=(os.clock()*(cfg.rbc.rainbowspeed or 10)/360)%1 end
-		if kc then hue=((tonumber(cfg.rbc.kchue) or 30)%360)/360 end
-		local ksat=math.clamp((tonumber(cfg.rbc.kcsat) or 85)/100,0,1)
+		if kc then hue=((tonumber(cfg.rbc.kchue) or 222)%360)/360 end
+		local ksat=math.clamp((tonumber(cfg.rbc.kcsat) or 65)/100,0,1)
 		local brightness=math.clamp((cfg.rbc.uibrightness or 100)/100,0.1,1)
 		_G.uicolor=kc and Color3.fromHSV(hue,ksat,0.8*brightness) or Color3.fromHSV(hue,0.66,0.48*brightness)
 		self.themeOriginal=self.themeOriginal or setmetatable({}, {__mode="k"})
@@ -79336,11 +79336,11 @@ end
 						return out
 					end
 
-					if tonumber(cfg.rbc.kchue) == nil then cfg.rbc.kchue = 30 end
-					if tonumber(cfg.rbc.kcsat) == nil then cfg.rbc.kcsat = 85 end
+					if tonumber(cfg.rbc.kchue) == nil then cfg.rbc.kchue = 222 end
+					if tonumber(cfg.rbc.kcsat) == nil then cfg.rbc.kcsat = 65 end
 					if type(cfg.misc.kcbgimg) ~= "string" then cfg.misc.kcbgimg = "" end
 					if tonumber(cfg.misc.kcbgalpha) == nil then cfg.misc.kcbgalpha = 85 end
-					if cfg.rbc.kcpreset == nil then cfg.rbc.kcpreset = "Cam" end
+					if cfg.rbc.kcpreset == nil then cfg.rbc.kcpreset = "Xanh đen (mới)" end
 					if _G.KitcetModernUI and not cfg.rbc.kcnavyv1 then
 						cfg.rbc.kcnavyv1 = true
 						cfg.rbc.kchue, cfg.rbc.kcsat, cfg.rbc.kcpreset = 222, 65, "Xanh đen (mới)"
@@ -79377,10 +79377,11 @@ end
 					satSlider = colorFolder.AddSlider("Độ đậm màu (%)", restyle, 0, 100, "rbc", "kcsat", { Left = true, Tooltip = "0 = trắng xám, 100 = màu rực." })
 					colorFolder.AddSlider("Độ sáng giao diện (%)", restyle, 10, 100, "rbc", "uibrightness", { Left = true })
 					colorFolder.AddButton("Về màu mặc định", function()
-						cfg.rbc.kchue, cfg.rbc.kcsat, cfg.rbc.uibrightness = 30, 85, 100
+						cfg.rbc.kchue, cfg.rbc.kcsat, cfg.rbc.uibrightness = 222, 65, 100
 						cfg.rbc.kitcettheme, cfg.rbc.rainbowui = true, false
-						pcall(function() hueSlider.Set(30) end)
-						pcall(function() satSlider.Set(85) end)
+						cfg.rbc.kcpreset = "Xanh đen (mới)"
+						pcall(function() hueSlider.Set(222) end)
+						pcall(function() satSlider.Set(65) end)
 						pcall(saveConfig)
 						restyle()
 					end)
