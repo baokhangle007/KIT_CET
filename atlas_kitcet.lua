@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b9" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b10" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -74883,7 +74883,7 @@ end
 
 	-- KIT_CET: tab Home chỉ để thời gian + thông số farm + Stop Everything; ngôn ngữ chuyển sang tab Config
 	do -- KIT_CET: đổi hình ở tab Home
-		local imgFolder = controls.config.AddFolder("Hình tab Home (KIT_CET)")
+		local imgFolder = controls.config.AddFolder("Hình tab Home")
 		imgFolder.AddTextBox("Link ảnh hoặc ID ảnh Roblox", function(text)
 			cfg.misc.kchomeimg = text or ""
 			saveConfig()
@@ -75743,7 +75743,7 @@ which bees and get all 3 targets if
 				for k, v in pairs({ enabled = false, mythic = 5, legendary = 4, epic = 3, rare = 2, common = 1 }) do
 					if cfg.kcpuff[k] == nil then cfg.kcpuff[k] = v end
 				end
-				Puffshrooms.AddSwitch("Ưu tiên độ hiếm (KIT_CET)", nil, "kcpuff", "enabled", { Tooltip = "Chọn puffshroom theo điểm ưu tiên bên dưới: điểm cao farm trước, 0 = bỏ qua độ hiếm đó.\nCùng điểm thì theo High Level Priority / gần hơn." })
+				Puffshrooms.AddSwitch("Ưu tiên độ hiếm", nil, "kcpuff", "enabled", { Tooltip = "Chọn puffshroom theo điểm ưu tiên bên dưới: điểm cao farm trước, 0 = bỏ qua độ hiếm đó.\nCùng điểm thì theo High Level Priority / gần hơn." })
 				for _, rar in ipairs({ "Mythic", "Legendary", "Epic", "Rare", "Common" }) do
 					Puffshrooms.AddSlider("Điểm " .. rar .. " (0 = bỏ qua)", nil, 0, 5, "kcpuff", string.lower(rar), { Left = true })
 				end
@@ -77325,7 +77325,7 @@ end
 				end
 
 				-- ---------- Giao diện ----------
-				local folder = toys.AddFolder("Hàng chờ Blender (KIT_CET)")
+				local folder = toys.AddFolder("Hàng chờ Blender")
 				folder.AddSwitch("Auto Blender Queue", nil, "blenderq", "enabled", { Tooltip = "Tự xay lần lượt các món trong hàng chờ khi đang farm.\nThiếu nguyên liệu xay được (Extract, Oil…) thì tự xay nguyên liệu trước." })
 				folder.AddSwitch("Auto Blender: giữ đủ số lượng", nil, "blenderq", "keepstock", { Tooltip = "Bật: số của mỗi món là số muốn LUÔN CÓ trong túi.\nDùng bớt (vd dùng Glue, Oil) thì tự xay bù cho đủ, chạy mãi không cần lặp.\nTắt: hàng chờ bình thường (xay đúng số đó rồi xong)." })
 				folder.AddSwitch("Loop Queue", nil, "blenderq", "loop", { Tooltip = "Xong hết thì làm lại từ đầu." })
@@ -78117,7 +78117,7 @@ more accurate dodging]],
 						return table.concat(lines, "\n")
 					end
 
-					local folder = controls.rbc.AddFolder("Thống kê RBC (KIT_CET)", true)
+					local folder = controls.rbc.AddFolder("Thống kê RBC", true)
 					local roundLabel = folder.AddLabel("Round: –")
 					local lastLabel = folder.AddLabel("Lượt trước: " .. s.last)
 					local totalLabel = folder.AddLabel("Tổng: –")
@@ -78202,7 +78202,7 @@ more accurate dodging]],
 					local function selNum() return tonumber(string.match(s.roundsel or "", "%d+")) or 1 end
 					local rounds = {}
 					for i = 1, 30 do table.insert(rounds, "Round " .. i) end
-					local folder = controls.rbc.AddFolder("Ưu tiên bee theo round (KIT_CET)", true)
+					local folder = controls.rbc.AddFolder("Ưu tiên bee theo round", true)
 					local summary
 					local function refresh()
 						local parts = {}
@@ -79125,7 +79125,7 @@ end
 					if tonumber(cfg.rbc.kcsat) == nil then cfg.rbc.kcsat = 85 end
 					if type(cfg.misc.kcbgimg) ~= "string" then cfg.misc.kcbgimg = "" end
 					if tonumber(cfg.misc.kcbgalpha) == nil then cfg.misc.kcbgalpha = 85 end
-					if cfg.rbc.kcpreset == nil then cfg.rbc.kcpreset = "Cam (KIT_CET)" end
+					if cfg.rbc.kcpreset == nil then cfg.rbc.kcpreset = "Cam" end
 					if _G.KitcetModernUI and not cfg.rbc.kcnavyv1 then
 						cfg.rbc.kcnavyv1 = true
 						cfg.rbc.kchue, cfg.rbc.kcsat, cfg.rbc.kcpreset = 222, 65, "Xanh đen (mới)"
@@ -79134,7 +79134,7 @@ end
 					end
 
 					local presets = {
-						{ "Xanh đen (mới)", 222, 65 }, { "Cam (KIT_CET)", 30, 85 }, { "Vàng", 48, 85 }, { "Đỏ", 0, 80 }, { "Hồng", 330, 60 },
+						{ "Xanh đen (mới)", 222, 65 }, { "Cam", 30, 85 }, { "Vàng", 48, 85 }, { "Đỏ", 0, 80 }, { "Hồng", 330, 60 },
 						{ "Tím", 275, 65 }, { "Xanh dương", 215, 75 }, { "Xanh ngọc", 180, 70 }, { "Xanh lá", 130, 70 },
 						{ "Trắng xám", 0, 0 },
 					}
@@ -81212,7 +81212,7 @@ Are you sure you want to enable it?]])
 							task.spawn(pcall, state.kitcetDcSend, text)
 						end
 					end
-					local folder = controls.config.AddFolder("Preset (KIT_CET)", true)
+					local folder = controls.config.AddFolder("Preset", true)
 					state.kitcetPresets = {}
 					state.kitcetPresets.dem = function()
 						pcall(function() controls["Super Anti Lag"].Set(true) end)
@@ -82147,7 +82147,7 @@ Are you sure you want to enable it?]])
 						end
 					end)
 
-					local folder = controls.debug.AddFolder("Lỗi & Cập nhật (KIT_CET)", true)
+					local folder = controls.debug.AddFolder("Lỗi & Cập nhật", true)
 					local errLabel = folder.AddLabel("Lỗi đã ghi: 0")
 					folder.AddButton("Copy lỗi", function()
 						if #errors == 0 then return ui.Notify("KIT_CET", "Chưa có lỗi nào") end
@@ -82545,7 +82545,7 @@ Are you sure you want to enable it?]])
 						end
 					end
 
-					local folder = controls.combat.AddFolder("Vic Scout (KIT_CET)", true)
+					local folder = controls.combat.AddFolder("Vic Scout", true)
 					scout.dropdown = folder.AddDropdown("Vai trò", { names.Off, names.Scout, names.Main }, nil, function(value)
 						local role = back[value] or "Off"
 						if role ~= cfg.vicscout.role then state.kitcetScoutSetRole(role) end
@@ -82800,7 +82800,7 @@ Are you sure you want to enable it?]])
 						end
 					end
 
-					local folder = controls.farming.AddFolder("Sprout Scout (KIT_CET)", true)
+					local folder = controls.farming.AddFolder("Sprout Scout", true)
 					sc.dropdown = folder.AddDropdown("Vai trò Sprout", { names.Off, names.Scout, names.Main }, nil, function(value)
 						local role = back[value] or "Off"
 						if role ~= ss.role then state.kitcetSproutSetRole(role) end
@@ -83051,7 +83051,7 @@ Are you sure you want to enable it?]])
 						end
 					end)
 
-					local folder = controls.webhook.AddFolder("Báo cáo Hop (KIT_CET)", true)
+					local folder = controls.webhook.AddFolder("Báo cáo Hop", true)
 					folder.AddSwitch("Báo cáo Hop mỗi giờ", nil, "kchop", "enabled", { Tooltip = "Khi bật Vicious Hop / Sprout Hop (hoặc vai trò Main): gửi báo cáo kiểu embed\nVicious kill, Sprout đã farm theo loại, loot cả phiên (+ tăng thêm).\nGửi qua Webhook URL; không có thì qua bot Discord Control." })
 					folder.AddSlider("Báo cáo mỗi (phút)", nil, 15, 180, "kchop", "interval", { Left = true })
 					folder.AddSwitch("Báo ngay khi nhặt món hiếm", nil, "kchop", "rare", { Tooltip = "Mythic, Diamond Egg, Star Jelly, Star Treat, Gifted, Legendary, Supreme, Neonberry, Spirit Petal…\nGửi qua Webhook URL hoặc bot Discord Control." })
@@ -83254,7 +83254,7 @@ Are you sure you want to enable it?]])
 
 					local home = controls.hop or controls.home -- KIT_CET: Hẹn giờ nằm ở tab Hop
 					if not home then return end
-					local folder = home.AddFolder("Hẹn giờ (KIT_CET)", true)
+					local folder = home.AddFolder("Hẹn giờ", true)
 					for _, it in ipairs(ITEMS) do
 						folder.AddSwitch("Hẹn giờ " .. it.label, nil, "kcsched", it.key, { Tooltip = "Trong khung giờ thì tự BẬT, ngoài khung thì tự TẮT.\nGiờ theo đồng hồ máy bạn. Từ = Đến nghĩa là bật cả ngày." })
 						folder.AddSlider(it.label .. " từ (giờ)", nil, 0, 23, "kcsched", it.key .. "from", { Left = true })
