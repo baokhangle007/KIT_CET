@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b58" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b59" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -9774,8 +9774,8 @@ do
 			error("return", 0)
 		end
 
-		if cfg.vars.tweenspeed > 100 then
-			cfg.vars.tweenspeed = 100
+		if cfg.vars.tweenspeed > 40 then -- KIT_CET: như Atlas gốc, nhanh hơn 40 server hay kéo giật nhân vật về
+			cfg.vars.tweenspeed = 40
 		elseif cfg.vars.tweenspeed < 1 then
 			cfg.vars.tweenspeed = 1
 		end
@@ -79323,8 +79323,8 @@ rbcUpgradeFolder.AddSwitch("Auto Upgrade Thông Minh", nil, "rbc", "smartupgrade
 					cfg.vars.walkspeed = 90
 				end
 
-				if cfg.vars.tweenspeed > 100 then
-					cfg.vars.tweenspeed = 100
+				if cfg.vars.tweenspeed > 40 then -- KIT_CET: như Atlas gốc, nhanh hơn 40 server hay kéo giật nhân vật về
+					cfg.vars.tweenspeed = 40
 				end
 
 				Movement.AddSwitch("Enable Walk Speed", function(enabled)
@@ -79383,7 +79383,7 @@ rbcUpgradeFolder.AddSwitch("Auto Upgrade Thông Minh", nil, "rbc", "smartupgrade
 							threads:Add("Autofarm", autofarmLoop)
 						end
 					end
-				end, 1, 100, "vars", "tweenspeed", { Left = true })
+				end, 1, 40, "vars", "tweenspeed", { Left = true })
 
 				Movement.AddLabel("Walk speeds above 70 and tween speeds above 12 are risky")
 				Movement.AddLabel("If your character is sliding or stuck on ledges change it")
