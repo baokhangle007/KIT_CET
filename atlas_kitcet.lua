@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b64" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b65" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -75581,6 +75581,23 @@ do
 	state.config=filename:gsub("%.json$","")
 	local loaded=configStore:Read("atlas/"..filename)
 	if loaded then mergeTable(cfg,loaded) end
+	-- KIT_CET: Blue Playbook từng tự bật nhiều kiểu farm/xoay mặt và ghi vào config (Farm Under Balloons, Bubbles, Face Center...)
+	-- -> nhân vật chạy theo bong bóng/mây/vào góc, đi khựng từng nhịp. Trả các mục này về mặc định Atlas 1 lần.
+	if not (cfg.vars and cfg.vars.kcfarmresetv1) then
+		pcall(function()
+			local af, face, rbc = cfg.autofarm, cfg.face, cfg.rbc
+			if type(af) == "table" then
+				for _, k in ipairs({ "farmballoons2", "farmbubbles", "farmfuzzbombs", "farmfireflies", "farmbadges", "flowerhealth", "patternenabled", "farmmarks", "farmblooms" }) do af[k] = false end
+			end
+			if type(face) == "table" then
+				for _, k in ipairs({ "balloons", "gballoons", "bubbles", "gbubbles", "fires", "refresh", "blooms", "center", "shiftlock" }) do face[k] = false end
+			end
+			if type(rbc) == "table" then
+				for _, k in ipairs({ "shorthops", "avoidcrowds", "viewmovementtrail" }) do rbc[k] = false end
+			end
+		end)
+		if type(cfg.vars) == "table" then cfg.vars.kcfarmresetv1 = true end
+	end
 	-- KIT_CET: Anti-Slide phanh nhân vật ở mỗi điểm -> farm bị khựng; tắt 1 lần cho mọi config cũ (bật lại tay được)
 	-- KIT_CET: bật lại Anti-Slide 1 lần cho mọi config (giống Atlas gốc: dừng đúng điểm, không trượt) - bản b38 đã lỡ tắt
 	if type(cfg.vars) == "table" and not cfg.vars.kcantislideonv2 then
