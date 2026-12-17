@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v1.7" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.8" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -3350,14 +3350,24 @@ end))
 	TextButton.TextSize = 11.5
 	TextButton.TextXAlignment = Enum.TextXAlignment.Left
 	TextButton.Size = UDim2.new(1, 0, 0, 23)
+	if _G.KitcetModernUI then -- KIT_CET: tab dạng viên thuốc nằm ngang
+		TextButton.Size = UDim2.new(0, 0, 0, 26)
+		TextButton.AutomaticSize = Enum.AutomaticSize.X
+		TextButton.BackgroundColor3 = uicolor
+		TextButton.BackgroundTransparency = 0.85
+		TextButton.TextSize = 12
+		local tabPad = Instance.new("UIPadding")
+		tabPad.PaddingRight = UDim.new(0, 12)
+		tabPad.Parent = TextButton
+	end
 	uiParts.tabbutton = TextButton
 	local UICorner2 = Instance.new("UICorner")
-	UICorner2.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
+	UICorner2.CornerRadius = _G.KitcetModernUI and UDim.new(1, 0) or UDim.new(0, 4)
 	UICorner2.Parent = TextButton
 	local ImageLabel2 = Instance.new("ImageLabel")
 	ImageLabel2.Name = "TabIcon"
 	ImageLabel2.BackgroundTransparency = 1
-	ImageLabel2.Position = UDim2.new(0, 5, 0, 5)
+	ImageLabel2.Position = _G.KitcetModernUI and UDim2.new(0, 9, 0.5, -6) or UDim2.new(0, 5, 0, 5)
 	ImageLabel2.Size = UDim2.new(0, 12, 0, 12)
 	ImageLabel2.Parent = TextButton
 	local Frame3 = Instance.new("Frame")
@@ -3399,7 +3409,8 @@ end))
 	ImageLabel3.Parent = TextButton2
 	local Frame5 = Instance.new("Frame")
 	Frame5.Name = "Box"
-	Frame5.BackgroundTransparency = 1
+	Frame5.BackgroundTransparency = _G.KitcetModernUI and 0 or 1
+	Frame5.BackgroundColor3 = Color3.fromRGB(32, 34, 40)
 	Frame5.BorderSizePixel = 0
 	Frame5.ClipsDescendants = true
 	Frame5.Position = UDim2.new(0, 0, 0, 21)
@@ -3493,15 +3504,24 @@ end))
 		TextLabel3.TextSize = 13
 		TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
 		TextLabel3.Parent = TextButton3
-		if _G.KitcetModernUI then -- KIT_CET: nút gạt kiểu iPhone
-			TextButton3.Size = UDim2.new(0, 34, 0, 18)
-			TextButton3.Position = UDim2.new(0, 0, 0, 1)
+		if _G.KitcetModernUI then -- KIT_CET: cả dòng bấm được, chữ trái, nút gạt kiểu iPhone bên phải
+			TextButton3.Size = UDim2.new(1, 0, 1, 0)
 			TextButton3.TextTransparency = 1
-			TextButton3.BackgroundTransparency = 0
-			TextButton3.BackgroundColor3 = Color3.fromRGB(58, 61, 69)
-			TextButton3:SetAttribute("AtlasPreserveBeeColors", true)
-			UICorner5.CornerRadius = UDim.new(1, 0)
-			TextLabel3.Position = UDim2.new(1, 8, 0, -1)
+			TextButton3.BackgroundTransparency = 1
+			TextLabel3.Position = UDim2.new(0, 2, 0, 0)
+			TextLabel3.Size = UDim2.new(1, -64, 1, 0)
+			TextLabel3.TextTruncate = Enum.TextTruncate.AtEnd
+			local pill = Instance.new("Frame")
+			pill.Name = "KcPill"
+			pill.BackgroundColor3 = Color3.fromRGB(58, 61, 69)
+			pill.BorderSizePixel = 0
+			pill.Size = UDim2.new(0, 34, 0, 18)
+			pill.Position = UDim2.new(1, -36, 0.5, -9)
+			pill:SetAttribute("AtlasPreserveBeeColors", true)
+			pill.Parent = TextButton3
+			local pillCorner = Instance.new("UICorner")
+			pillCorner.CornerRadius = UDim.new(1, 0)
+			pillCorner.Parent = pill
 			local knob = Instance.new("Frame")
 			knob.Name = "KcKnob"
 			knob.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -3509,20 +3529,20 @@ end))
 			knob.Size = UDim2.new(0, 14, 0, 14)
 			knob.Position = UDim2.new(0, 2, 0.5, -7)
 			knob:SetAttribute("AtlasPreserveBeeColors", true)
-			knob.Parent = TextButton3
+			knob.Parent = pill
 			local knobCorner = Instance.new("UICorner")
 			knobCorner.CornerRadius = UDim.new(1, 0)
 			knobCorner.Parent = knob
 		end
 	end
 	uiParts.kcSwitchStyle = function(btn)
-		local knob = btn and btn:FindFirstChild("KcKnob")
+		local pill = btn and btn:FindFirstChild("KcPill")
+		local knob = pill and pill:FindFirstChild("KcKnob")
 		if not knob then return end
 		local on = btn.Text ~= ""
 		local accent = _G.uicolor or Color3.fromRGB(240, 138, 36)
 		local h, sat, v = accent:ToHSV()
-		btn.BackgroundColor3 = on and Color3.fromHSV(h, sat, math.max(v, 0.85)) or Color3.fromRGB(58, 61, 69)
-		btn.BackgroundTransparency = 0
+		pill.BackgroundColor3 = on and Color3.fromHSV(h, sat, math.max(v, 0.85)) or Color3.fromRGB(58, 61, 69)
 		knob.Position = on and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
 	end
 
@@ -4165,9 +4185,23 @@ end))
 	UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
 	UIListLayout3.Padding = UDim.new(0, 4)
 	UIListLayout3.Parent = ScrollingFrame
+	if _G.KitcetModernUI then -- KIT_CET: hàng tab ngang dưới thanh tiêu đề
+		Frame8.Position = UDim2.new(0, 8, 0, 31)
+		Frame8.Size = UDim2.new(1, -16, 0, 30)
+		ScrollingFrame.Position = UDim2.new(0, 0, 0, 0)
+		ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
+		ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.X
+		ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.X
+		ScrollingFrame.ScrollBarThickness = 2
+		UIPadding2.PaddingRight = UDim.new(0, 4)
+		UIPadding2.PaddingBottom = UDim.new(0, 0)
+		UIListLayout3.FillDirection = Enum.FillDirection.Horizontal
+		UIListLayout3.VerticalAlignment = Enum.VerticalAlignment.Center
+		UIListLayout3.Padding = UDim.new(0, 6)
+	end
 
 	if isDesktop then
-		Frame8.BackgroundTransparency = 0
+		Frame8.BackgroundTransparency = _G.KitcetModernUI and 1 or 0
 		ImageLabel.Size = UDim2.new(0, 750, 0, 400)
 		vector2 = Vector2.new(750, 400)
 		vector22 = Vector2.new(750, 400)
@@ -4195,7 +4229,7 @@ end))
 		end
 	end)
 
-	if _G.background then
+	if _G.background and not _G.KitcetModernUI then
 		Frame8.BackgroundTransparency = 0.5
 	end
 
@@ -4227,6 +4261,16 @@ end))
 	TextBox.Position = UDim2.new(0, 0, 0, 0)
 	TextBox.Size = UDim2.new(1, 0, 0, 23)
 	TextBox.Parent = Frame10
+	if _G.KitcetModernUI then
+		Frame10.Size = UDim2.new(0, 110, 0, 26)
+		Frame10.LayoutOrder = 100000
+		TextBox.Position = UDim2.new(0, 22, 0, 0)
+		TextBox.Size = UDim2.new(1, -26, 1, 0)
+		TextBox.TextXAlignment = Enum.TextXAlignment.Left
+		Frame11.Visible = false
+		Frame11.Parent = nil
+		UICorner6.CornerRadius = UDim.new(1, 0)
+	end
 	table.insert(i18nRefreshers, function()
 		TextBox.PlaceholderText = ui.Tr("Search")
 	end)
@@ -4234,7 +4278,7 @@ end))
 	ImageLabel4.Name = "SearchIcon"
 	ImageLabel4.BackgroundTransparency = 1
 	ImageLabel4.Image = "rbxassetid://10734943674"
-	ImageLabel4.Position = UDim2.new(0, 5, 0, 5)
+	ImageLabel4.Position = _G.KitcetModernUI and UDim2.new(0, 8, 0.5, -6) or UDim2.new(0, 5, 0, 5)
 	ImageLabel4.Size = UDim2.new(0, 12, 0, 12)
 	ImageLabel4.Parent = Frame10
 
@@ -4297,6 +4341,10 @@ end))
 		ScrollingFrame2.VerticalScrollBarInset = Enum.ScrollBarInset.None
 		ScrollingFrame2.Position = UDim2.new(0, 95, 0, 30)
 		ScrollingFrame2.Size = UDim2.new(1, -95, 1, -30)
+		if _G.KitcetModernUI then
+			ScrollingFrame2.Position = UDim2.new(0, 8, 0, 66)
+			ScrollingFrame2.Size = UDim2.new(1, -16, 1, -70)
+		end
 		uiParts[tabName] = ScrollingFrame2
 		local UIPadding3 = Instance.new("UIPadding")
 		UIPadding3.PaddingBottom = UDim.new(0, 5)
@@ -4354,6 +4402,10 @@ end))
 			ScrollingFrame3.VerticalScrollBarInset = Enum.ScrollBarInset.None
 			ScrollingFrame3.Position = UDim2.new(0.5, 47.5, 0, 30)
 			ScrollingFrame2.Size = UDim2.new(0.5, -47.5, 1, -30)
+			if _G.KitcetModernUI then
+				ScrollingFrame3.Position = UDim2.new(0.5, 4, 0, 66)
+				ScrollingFrame2.Size = UDim2.new(0.5, -12, 1, -70)
+			end
 			ScrollingFrame3.Size = ScrollingFrame2.Size
 			local UIPadding4 = Instance.new("UIPadding")
 			UIPadding4.PaddingBottom = UDim.new(0, 5)
@@ -4365,13 +4417,13 @@ end))
 
 		clone.MouseEnter:Connect(function()
 			if activeTabButton ~= clone then
-				TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = 0.93 }):Play()
+				TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = _G.KitcetModernUI and 0.7 or 0.93 }):Play()
 			end
 		end)
 
 		clone.MouseLeave:Connect(function()
 			if activeTabButton ~= clone then
-				TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = 0.96 }):Play()
+				TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = _G.KitcetModernUI and 0.85 or 0.96 }):Play()
 			end
 		end)
 
@@ -4389,9 +4441,9 @@ end))
 				end
 
 				if activeTabButton then
-					TweenService:Create(activeTabButton, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = 0.96 }):Play()
+					TweenService:Create(activeTabButton, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = _G.KitcetModernUI and 0.85 or 0.96 }):Play()
 				end
-				TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = 0.85 }):Play()
+				TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = _G.KitcetModernUI and 0.05 or 0.85 }):Play()
 				ScrollingFrame2.Parent = ImageLabel
 				activeTabButton = clone
 				activeTabFrame = ScrollingFrame2
@@ -4405,7 +4457,7 @@ end))
 		end)
 
 		if v71 then
-			TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = 0.85 }):Play()
+			TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = _G.KitcetModernUI and 0.05 or 0.85 }):Play()
 			ScrollingFrame2.Parent = ImageLabel
 			activeTabButton = clone
 			activeTabFrame = ScrollingFrame2
@@ -4522,8 +4574,9 @@ end))
 				local clone5 = uiParts.switch:Clone()
 				local switch = clone5.Switch
 				local title2 = switch.Title
-				if switch:FindFirstChild("KcKnob") then
+				if switch:FindFirstChild("KcPill") then
 					switch:GetPropertyChangedSignal("Text"):Connect(function() uiParts.kcSwitchStyle(switch) end)
+					task.defer(uiParts.kcSwitchStyle, switch)
 				end
 				title2.Text = ui.Tr(rawTitle)
 				clone5.Parent = box
@@ -4538,6 +4591,10 @@ end))
 					ImageButton2.Position = UDim2.new(1, -15, 0, 2.5)
 					ImageButton2.Size = UDim2.new(0, 15, 0, 15)
 					ImageButton2.Parent = clone5
+					if switch:FindFirstChild("KcPill") then
+						switch.KcPill.Position = UDim2.new(1, -56, 0.5, -9)
+						ImageButton2.ZIndex = 3
+					end
 
 					ImageButton2.MouseButton1Click:Connect(function()
 						ui.Notify(ui.Tr(rawTitle), ui.Tr(options.Tooltip))
@@ -79015,7 +79072,7 @@ end
 								if obj.CornerRadius.Scale == 0 and obj.CornerRadius.Offset <= 6 then
 									obj.CornerRadius = UDim.new(0, (parent and parent.Name == "Window") and 12 or 8)
 								end
-							elseif obj:IsA("TextButton") and obj.Name == "Switch" and obj.Parent and obj.Parent.Name == "Switch" then
+							elseif false and obj:IsA("TextButton") and obj.Name == "Switch" and obj.Parent and obj.Parent.Name == "Switch" then
 								if obj:FindFirstChild("KcKnob") then return end
 								obj:SetAttribute("AtlasPreserveBeeColors", true)
 								obj.Size = UDim2.new(0, 34, 0, 18)
@@ -79087,7 +79144,7 @@ end
 							if _G.KitcetModernUI and now ~= last and _G.atlas then
 								last = now
 								for _, obj in ipairs(_G.atlas:GetDescendants()) do
-									if obj.Name == "KcKnob" and obj.Parent then pcall(toggleColors, obj.Parent) end
+									if obj.Name == "KcPill" and obj.Parent then pcall(uiParts.kcSwitchStyle, obj.Parent) end
 								end
 							end
 						end
