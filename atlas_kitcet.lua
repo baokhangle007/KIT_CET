@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b45" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b46" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -4934,6 +4934,19 @@ end))
 				end)
 
 				switchApi.Set = function(newState)
+					-- KIT_CET: ghi lại công tắc nào bị script tự bật (không phải bạn bấm) + dòng code gây ra, để tìm lỗi "tự bật hết"
+					if newState == true and not isOn then
+						pcall(function()
+							local where = {}
+							for lvl = 2, 4 do
+								local ln = debug.info(lvl, "l")
+								if ln and ln > 0 then table.insert(where, tostring(ln)) end
+							end
+							local msg = "Tự bật: " .. tostring(rawTitle) .. " (dòng " .. table.concat(where, "<") .. ")"
+							warn("[KIT_CET] " .. msg)
+							if logger and logger.log then logger.log(msg) end
+						end)
+					end
 					isOn = newState
 					switch.Text = isOn and utf8.char(10003) or ""
 
