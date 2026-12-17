@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b41" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b42" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -7340,7 +7340,7 @@ end))
 				pcall(function() state.kitcetBeesmasFolder(name).SetVisible(false) end)
 			end
 		end
-	end kitcetBeesmasTabInit() end
+	end local kcOk, kcErr = pcall(kitcetBeesmasTabInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetBeesmasTabInit: " .. tostring(kcErr)) end end
 
 	currentField = nil
 	position = nil
@@ -71416,7 +71416,7 @@ end
 			end
 			if fired > 0 then pcall(gameApi.CacheUpdate, gameApi, "Codes") end
 		end
-	end kitcetCodesInit() end
+	end local kcOk, kcErr = pcall(kitcetCodesInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetCodesInit: " .. tostring(kcErr)) end end
 	remoteData.atlasDefault = remoteData.default
 	remoteData.kitcetRoute = {
 		{ Type = "Codes", Data = { "38217", "BeesBuzz123", "BopMaster", "Connoisseur", "Crawlers", "777", "Nectar", "Roof", "Wax" } },
@@ -77756,7 +77756,7 @@ end
 						end)
 					end
 				end)
-			end kitcetBlenderQueueInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+			end local kcOk, kcErr = pcall(kitcetBlenderQueueInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetBlenderQueueInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 			local dapperShopFolder = toys.AddFolder("Dapper Bear Shop", true)
 			controls["Auto Beequips"] = dapperShopFolder.AddSwitch("Auto Buy Beequips", nil, "misc", "bqbuy")
@@ -78463,7 +78463,7 @@ more accurate dodging]],
 							end)
 						end
 					end)
-				end kitcetRbcStatsInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetRbcStatsInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetRbcStatsInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetRbcRoundBeesInit()
 				-- ===== KIT_CET: Ưu tiên chọn bee theo từng round RBC =====
@@ -78510,7 +78510,7 @@ more accurate dodging]],
 					pcall(function() summary.TextWrapped = true; summary.Size = UDim2.new(1, 0, 0, 60) end)
 					pcall(picker.Set, copy(s.roundbees[tostring(selNum())]))
 					refresh()
-				end kitcetRbcRoundBeesInit() end
+				end local kcOk, kcErr = pcall(kitcetRbcRoundBeesInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetRbcRoundBeesInit: " .. tostring(kcErr)) end end
 
 				local cloudFolder = controls.rbc.AddFolder("Cloud Vial Materials", true)
 				cloudFolder.AddSwitch("Use One Cloud Vial", nil, "rbc", "cloudvial", { Tooltip = "Requires Auto Use Materials. Uses at most one vial per round while in a field." })
@@ -79677,7 +79677,7 @@ end
 						pcall(saveConfig)
 						if state.kcHomeImageApply then task.spawn(state.kcHomeImageApply) end
 					end)
-				end kitcetThemeInit() end
+				end local kcOk, kcErr = pcall(kitcetThemeInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetThemeInit: " .. tostring(kcErr)) end end
 				appearance.AddSwitch("Rainbow GUI", restyle, "rbc", "rainbowui")
 				appearance.AddSlider("Rainbow Speed (degrees/sec)", restyle, 1, 90, "rbc", "rainbowspeed", {Left=true})
 				appearance.AddSlider("GUI Brightness", restyle, 10, 100, "rbc", "uibrightness", {Left=true})
@@ -81434,7 +81434,7 @@ Are you sure you want to enable it?]])
 							end
 						end)
 					end)
-				end kitcetAltInit() end
+				end local kcOk, kcErr = pcall(kitcetAltInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetAltInit: " .. tostring(kcErr)) end end
 
 				-- Đo FPS / RAM / ping để thấy hiệu quả
 				local perfLabel = antiLagFolder.AddLabel("FPS: – | RAM: – | Ping: –")
@@ -81467,7 +81467,7 @@ Are you sure you want to enable it?]])
 						end
 					end
 				end)
-				end kitcetSuperLagInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetSuperLagInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetSuperLagInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetCameraInit()
 				-- ===== KIT_CET: Camera rộng (zoom xa hơn + góc nhìn rộng hơn) =====
@@ -81556,7 +81556,7 @@ Are you sure you want to enable it?]])
 					local fovSlider = cameraFolder.AddSlider("Góc nhìn (FOV)", camApply, 70, 120, "camera", "fov", { Left = true })
 					pcall(fovSlider.Set, tonumber(cfg.camera.fov) or 90)
 				end
-				end kitcetCameraInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetCameraInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetCameraInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetBeesmasInit()
 					-- ===== Auto Nhiệm vụ Beesmas (ưu tiên Honey Bee) =====
@@ -81607,7 +81607,7 @@ Are you sure you want to enable it?]])
 							pcall(ui.Notify, "Nhiệm vụ Beesmas", state.beesmas and "Đã bật: Honey Bee, Bee Bear, Gummy Bear, Xmas Quests.\nTự nhận + tự làm nhiệm vụ." or "Đã bật Honey Bee.\nBee Bear / Xmas sẽ có khi Beesmas mở.")
 						end
 					end, "beesmas", "kitcetquests", { Tooltip = "Tự nhận và làm nhiệm vụ Honey Bee (ưu tiên),\nBee Bear, Gummy Bear và Xmas Quests.\nTự bật Auto Quest + Autofarm.\nTắt sẽ tắt các nhiệm vụ trên (không tắt Autofarm)." })
-				end kitcetBeesmasInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetBeesmasInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetBeesmasInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetPresetInit()
 				-- ===== KIT_CET: Preset nhanh =====
@@ -81633,7 +81633,7 @@ Are you sure you want to enable it?]])
 					end
 					folder.AddButton("Preset: Treo đêm", state.kitcetPresets.dem, 130)
 					folder.AddButton("Preset: Chơi bình thường", state.kitcetPresets.thuong, 160)
-				end kitcetPresetInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetPresetInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetPresetInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetDiscordInit()
 				-- ===== KIT_CET: Điều khiển script từ Discord =====
@@ -82521,7 +82521,7 @@ Are you sure you want to enable it?]])
 					dc.statusLabel = dcFolder.AddLabel("Discord: chưa bật")
 					dcFolder.AddLabel("Token lưu trong file " .. DC_FILE .. ", không nằm trong config.")
 				end
-				end kitcetDiscordInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetDiscordInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetDiscordInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetToolsInit()
 				-- ===== KIT_CET: Ghi lỗi + báo bản mới =====
@@ -82643,7 +82643,7 @@ Are you sure you want to enable it?]])
 							end
 						end
 					end)
-				end kitcetToolsInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetToolsInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetToolsInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetVicScoutInit()
 				-- ===== KIT_CET: Vic Scout - alt nhảy server dò Vicious, báo Discord, acc Main nhảy vào đánh =====
@@ -82984,7 +82984,7 @@ Are you sure you want to enable it?]])
 					elseif cfg.vicscout.role == "Main" then
 						task.delay(3, function() state.kitcetScoutSetRole("Main") end)
 					end
-				end kitcetVicScoutInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetVicScoutInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetVicScoutInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetSproutScoutInit()
 				-- ===== KIT_CET: Sprout Scout - alt nhảy server dò Sprout, acc Main nhảy vào farm =====
@@ -83293,7 +83293,7 @@ Are you sure you want to enable it?]])
 					if ss.role ~= "Off" then
 						task.delay(3, function() state.kitcetSproutSetRole(ss.role) end)
 					end
-				end kitcetSproutScoutInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetSproutScoutInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetSproutScoutInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetHopReportInit()
 				-- ===== KIT_CET: Báo cáo Hop mỗi giờ (Vicious Hop / Sprout Hop) kiểu embed =====
@@ -83545,7 +83545,7 @@ Are you sure you want to enable it?]])
 						save()
 						pcall(ui.Notify, "Báo cáo Hop", "Đã bắt đầu phiên mới")
 					end)
-				end kitcetHopReportInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetHopReportInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetHopReportInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetHopTabInit()
 				-- ===== KIT_CET: tab Hop – gom nút bật của mọi chức năng nhảy server về 1 chỗ =====
@@ -83643,7 +83643,7 @@ Are you sure you want to enable it?]])
 							task.wait(1)
 						end
 					end)
-				end kitcetHopTabInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetHopTabInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetHopTabInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 				do local function kitcetPingHopInit()
 				-- ===== KIT_CET: Tự đổi server khi ping cao kéo dài =====
 					if type(cfg.kcping) ~= "table" then cfg.kcping = {} end
@@ -83839,7 +83839,7 @@ Are you sure you want to enable it?]])
 							UIS.MouseIconEnabled = true
 						end
 					end)
-				end kitcetAmuletInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local kcOk, kcErr = pcall(kitcetAmuletInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetAmuletInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				antiLagFolder.Toggle(true, true)
 				detectedFolder.AddLabel("Use this at your own risk")
