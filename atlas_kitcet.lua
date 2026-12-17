@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b72" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b73" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -49803,7 +49803,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							target2 = k.Position - Vector3.new(0, 10, 0)
 							now2 = os.clock()
 							start4 = k.Name == true and k.Start or bearEntry
-							if now2 - start4 > 10 and not ((not opts.ignorefield or getFieldAt(target2)) and not (not opts.ignorefield and getFieldAt(target2) == currentField) or not (not opts.avoid or not isPathClear(target2, opts.avoid))) then
+							if now2 - start4 > 10 and (cfg.autofarm.kcbearlast == false or (state.kcBearPickOk and state.kcBearPickOk(k, bearEntry))) and not ((not opts.ignorefield or getFieldAt(target2)) and not (not opts.ignorefield and getFieldAt(target2) == currentField) or not (not opts.avoid or not isPathClear(target2, opts.avoid))) then
 								return "Duped Bear", k
 							end
 						end
@@ -51242,7 +51242,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 									target2 = k.Position - Vector3.new(0, 10, 0)
 									now2 = os.clock()
 									start4 = k.Name == true and k.Start or bearEntry
-									if now2 - start4 > 10 and not ((not opts.ignorefield or getFieldAt(target2)) and not (not opts.ignorefield and getFieldAt(target2) == currentField) or not (not opts.avoid or not isPathClear(target2, opts.avoid))) then
+									if now2 - start4 > 10 and (cfg.autofarm.kcbearlast == false or (state.kcBearPickOk and state.kcBearPickOk(k, bearEntry))) and not ((not opts.ignorefield or getFieldAt(target2)) and not (not opts.ignorefield and getFieldAt(target2) == currentField) or not (not opts.avoid or not isPathClear(target2, opts.avoid))) then
 										return "Duped Bear", k
 									end
 								end
@@ -52694,7 +52694,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						end
 
 						target2 = k.Position - Vector3.new(0, 10, 0)
-						if os.clock() - (k.Name == true and k.Start or bearEntry) > 10 and not ((not opts.ignorefield or getFieldAt(target2)) and not (not opts.ignorefield and getFieldAt(target2) == currentField) or not (not opts.avoid or not isPathClear(target2, opts.avoid))) then
+						if os.clock() - (k.Name == true and k.Start or bearEntry) > 10 and (cfg.autofarm.kcbearlast == false or (state.kcBearPickOk and state.kcBearPickOk(k, bearEntry))) and not ((not opts.ignorefield or getFieldAt(target2)) and not (not opts.ignorefield and getFieldAt(target2) == currentField) or not (not opts.avoid or not isPathClear(target2, opts.avoid))) then
 							return "Duped Bear", k
 						end
 					end
@@ -56161,6 +56161,26 @@ do
 		"Blue Boost", "Red Boost", "Precision", "Baby Love", "Balloon Aura", "Pop Star Aura",
 		"Scorching Star Aura", "Gummy Star Aura", "Guiding Star", "Tide Blessing", "Jelly Bean Sharing",
 	}
+	-- KIT_CET: duped Bear chỉ nhặt khi sắp hết giờ VÀ lúc đó không có smiley nào
+	state.kcBearPickOk = function(tok, entry)
+		for key, value in pairs(tracked.dupedsmiley) do
+			local sm = type(key) == "number" and value or key
+			if smiley:Alive(sm, "dupedsmiley") then return false end
+		end
+		local now = os.clock()
+		local remaining
+		if type(tok) == "table" and tok.ExpiresAt then
+			remaining = tok.ExpiresAt - now
+		else
+			local born = tonumber(type(tok) == "table" and tok.Start or entry) or now
+			remaining = (tonumber(cfg.autofarm.kcbearlife) or 30) - (now - born)
+		end
+		local ok, pos = pcall(function() return tok.Position end)
+		local travel = ok and typeof(pos) == "Vector3" and (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(getRootPart().Position.X, 0, getRootPart().Position.Z)).Magnitude / math.max(1, getHumanoid().WalkSpeed) or 1
+		local window = math.max(tonumber(cfg.autofarm.kcbearwindow) or 5, travel + 1.5)
+		return remaining > travel + 0.3 and remaining <= window
+	end
+
 	-- KIT_CET: đếm duped token khác (không tính smiley) trong field đang farm
 	state.kcSmileyGateOk = function()
 		local need = math.clamp(tonumber(cfg.autofarm.kcsmileymin) or 3, 1, 20)
@@ -76036,6 +76056,12 @@ do
 				if cfg.autofarm.kcsmileymin == nil then cfg.autofarm.kcsmileymin = 3 end
 				farmFolder.AddSwitch("Chỉ ăn smiley khi có đủ duped khác", function(on) if on then pcall(watchDupedTokens, true) end end, "autofarm", "kcsmileygate", { Tooltip = "Bật: KHÔNG nhặt duped token thường (trừ duped Bear), chỉ ăn smiley khi trong field đang có từ N duped token khác trở lên (N chỉnh ở thanh dưới).\nTắt: như cũ." })
 				farmFolder.AddSlider("Số duped token khác tối thiểu", nil, 1, 10, "autofarm", "kcsmileymin", { Left = true })
+				if cfg.autofarm.kcbearlast == nil then cfg.autofarm.kcbearlast = true end
+				if cfg.autofarm.kcbearwindow == nil then cfg.autofarm.kcbearwindow = 5 end
+				if cfg.autofarm.kcbearlife == nil then cfg.autofarm.kcbearlife = 30 end
+				farmFolder.AddSwitch("Duped Bear: chỉ nhặt lúc sắp hết", nil, "autofarm", "kcbearlast", { Tooltip = "Bật: chỉ nhặt duped Bear khi nó sắp biến mất VÀ lúc đó không có smiley nào.\nTắt: nhặt như cũ (sau 10 giây)." })
+				farmFolder.AddSlider("Duped Bear: nhặt khi còn ≤ (giây)", nil, 2, 15, "autofarm", "kcbearwindow", { Left = true })
+				farmFolder.AddSlider("Duped token tồn tại (giây, ước tính)", nil, 10, 60, "autofarm", "kcbearlife", { Left = true, Tooltip = "Chỉ dùng khi game không cho biết giờ hết của token. Nếu Bear bị nhặt quá sớm/quá muộn thì chỉnh số này." })
 				farmFolder.AddDropdown("Configure Boosts", state.smiley and state.smiley.KcBoostNames or { "Inspire", "Bear Morph" }, nil, nil, "autofarm", "smileyboosts", { Multiple = true })
 
 				controls["Farm Fires"] = farmFolder.AddSwitch("Farm Fires", function(n)
