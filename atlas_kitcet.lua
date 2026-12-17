@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v2.0" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v2.1" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -40,7 +40,7 @@ end
 
 -- Apply branding before the startup guard, including an already-running window.
 do
-	local titleText = "Kit_Ket " .. tostring(_G.KitcetVersion or "") .. (_G.KitcetModernUI == false and " (giao diện cũ)" or "")
+	local titleText = "Kit_Ket" .. (_G.KitcetModernUI == false and " (giao diện cũ)" or "")
 	local connections = _G.AtlasTitleConnections
 	if type(connections) == "table" then
 		for _, connection in pairs(connections) do
@@ -3292,7 +3292,7 @@ connections:Add("stopdrag", UserInputService.InputEnded:Connect(function(n)
 	end
 end))
 
-	local title = "Kit_Ket " .. (_G.KitcetVersion or "")
+	local title = "Kit_Ket"
 	_G.KitcetCtl = {} -- KIT_CET: sổ đăng ký mọi công tắc/thanh trượt/dropdown cho điều khiển từ xa
 	local uicolor = _G.uicolor and _G.uicolor or Color3.fromRGB(204, 122, 31)
 	local isDesktop
@@ -4110,7 +4110,7 @@ end))
 	do
 		local clone = uiParts.bar:Clone()
 		local indicator = clone.Indicator
-		clone.Title.Text = "Kit_Ket " .. tostring(_G.KitcetVersion or "")
+		clone.Title.Text = "Kit_Ket"
 		clone.Parent = ImageLabel
 
 		local windowExpanded = true
