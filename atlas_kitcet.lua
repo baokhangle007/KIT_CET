@@ -1,8 +1,9 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b32" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
--- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
+_G.KitcetBuild = "b33" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+-- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
-pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
+pcall(function() if isfile and isfile("kitcet_classic_v2.txt") then _G.KitcetModernUI = false end end)
+pcall(function() if delfile and isfile and isfile("kitcet_classic.txt") then delfile("kitcet_classic.txt") end end) -- file cũ hay bị tạo nhầm
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -79466,19 +79467,16 @@ end
 					end
 					state.kcApplyModern = applyModern
 					local modernFolder = themeTab.AddFolder("Kiểu giao diện")
-					cfg.rbc.kcmodern = _G.KitcetModernUI and true or false
-					modernFolder.AddSwitch("Giao diện mới (bo tròn, nút gạt)", function(v)
-						if v == (_G.KitcetModernUI and true or false) then return end
-						pcall(function()
-							if v then
-								if delfile and isfile("kitcet_classic.txt") then delfile("kitcet_classic.txt") end
-							else
-								writefile("kitcet_classic.txt", "1")
-							end
-						end)
-						ui.Notify("Giao diện", "Đã lưu. Chạy lại script (hoặc vào lại game) để đổi giao diện.")
-					end, "rbc", "kcmodern")
-					modernFolder.AddLabel("Đổi xong cần chạy lại script để áp dụng.")
+					-- dùng nút bấm (không dùng công tắc): công tắc có thể bị đổi khi nạp preset/config, làm mất giao diện mới
+					modernFolder.AddLabel(_G.KitcetModernUI and "Đang dùng: giao diện mới" or "Đang dùng: giao diện cũ")
+					modernFolder.AddButton("Dùng giao diện mới", function()
+						pcall(function() if delfile and isfile("kitcet_classic_v2.txt") then delfile("kitcet_classic_v2.txt") end end)
+						ui.Notify("Giao diện", "Đã chọn giao diện mới. Chạy lại script (hoặc vào lại game) để áp dụng.")
+					end, 160)
+					modernFolder.AddButton("Dùng giao diện cũ", function()
+						pcall(function() writefile("kitcet_classic_v2.txt", "1") end)
+						ui.Notify("Giao diện", "Đã chọn giao diện cũ. Chạy lại script (hoặc vào lại game) để áp dụng.")
+					end, 160)
 					if _G.KitcetModernUI then task.delay(1, function() pcall(applyModern) end) end
 					-- cập nhật màu nút gạt khi đổi màu chủ đạo
 					task.spawn(function()
