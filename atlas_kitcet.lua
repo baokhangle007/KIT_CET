@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b66" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b67" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -55786,7 +55786,7 @@ local qolIcons = {
   return true
  end
  function combat:KeepMoving(force)
-  if cfg and cfg.vars and cfg.vars.kcoldmove ~= false then return end -- KIT_CET: đi kiểu Atlas cũ (không ép bước ngắn)
+  if true then return end -- KIT_CET: đã xoá KeepMoving (ép bước ngắn khi đứng yên -> khựng từng nhịp), đi như Atlas cũ
   local now=os.clock()
   if not cfg.autofarm.enabled or state.stop or state.fasttween or state.stopface or state.hiveProgression and state.hiveProgression.busy then return end
   if not self.farmingTick or now-self.farmingTick>4 then return end
@@ -55818,7 +55818,7 @@ local qolIcons = {
  end
 
 	function combat:RecoverMovement(options)
-		if cfg and cfg.vars and cfg.vars.kcoldmove ~= false then return false end -- KIT_CET: đi kiểu Atlas cũ
+		if true then return false end -- KIT_CET: đã xoá RecoverMovement (ép bước ngẫu nhiên 7 stud), đi như Atlas cũ
 		local root = getRootPart().Position
 		local now = os.clock()
 		if not self.progressPosition or self:Flat(root-self.progressPosition).Magnitude > 1.5 then
@@ -75585,7 +75585,6 @@ do
 	if loaded then mergeTable(cfg,loaded) end
 	-- KIT_CET: Blue Playbook từng tự bật nhiều kiểu farm/xoay mặt và ghi vào config (Farm Under Balloons, Bubbles, Face Center...)
 	-- -> nhân vật chạy theo bong bóng/mây/vào góc, đi khựng từng nhịp. Trả các mục này về mặc định Atlas 1 lần.
-	if type(cfg.vars) == "table" and cfg.vars.kcoldmove == nil then cfg.vars.kcoldmove = true end -- KIT_CET
 	if not (cfg.vars and cfg.vars.kcfarmresetv1) then
 		pcall(function()
 			local af, face, rbc = cfg.autofarm, cfg.face, cfg.rbc
@@ -79357,8 +79356,6 @@ rbcUpgradeFolder.AddSwitch("Auto Upgrade Thông Minh", nil, "rbc", "smartupgrade
 			do
 				local config = controls.config
 				local Movement = config.AddFolder("Movement")
-                controls["Đi kiểu Atlas cũ"] = Movement.AddSwitch("Đi kiểu Atlas cũ (mượt)", nil, "vars", "kcoldmove", {Tooltip="Bật (mặc định): đi như Atlas cũ, không phanh, không ép bước ngắn khi đứng yên -> hết khựng từng nhịp.\nTắt: dùng KeepMoving / RecoverMovement / Anti-Slide của bản mới."})
-                Movement.AddSwitch("Anti-Slide Movement", nil, "vars", "antislide", {Tooltip="Chống trượt: phanh nhân vật khi gần tới điểm đến (đỡ trượt quá đà).\nBật lên thì di chuyển chính xác hơn nhưng khựng khựng. Mặc định TẮT cho mượt như Atlas 1.2."})
                 Movement.AddSlider("Player Density", nil, 0.1, 5, "vars", "playerdensity", {Left=true,Decimal=true})
 				local Settings = config.AddFolder("Settings", true)
 				local cannonSwitch = nil
@@ -84530,7 +84527,8 @@ do
   return Vector3.new(horizontal.X,velocity.Y,horizontal.Z)
  end
  function traction:Step(dt)
-  if not cfg.vars.antislide or cfg.vars.kcoldmove ~= false then if self.character then self:Restore() end;return end
+  if true then -- KIT_CET: đã xoá phanh Traction/Anti-Slide (đi như Atlas cũ)
+   if self.character then self:Restore() end;return end
   local character=localPlayer.Character
   if character~=self.character then self:Restore();self.character=character end
   if not character then return end
