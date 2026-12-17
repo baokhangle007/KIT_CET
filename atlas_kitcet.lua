@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b36" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b37" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -75157,6 +75157,22 @@ do
 	state.config=filename:gsub("%.json$","")
 	local loaded=configStore:Read("atlas/"..filename)
 	if loaded then mergeTable(cfg,loaded) end
+	-- KIT_CET: dự phòng - nếu phần khởi động bị lỗi giữa chừng thì cài đặt vẫn được lưu (trước đây mất hết khi mở lại)
+	task.delay(25, function()
+		if cfg and state and not configStore.ready then
+			warn("[KIT_CET] Khởi động chưa chạy hết (có lỗi giữa chừng) - vẫn bật lưu cài đặt")
+			pcall(function() if logger and logger.warn then logger.warn("Khởi động chưa chạy hết, vẫn bật lưu cài đặt") end end)
+			configStore.ready = true
+			saveConfig()
+			connections:Add("configautosave", RunService.Heartbeat:Connect(function()
+				if not cfg or not state or not configStore.ready then return end
+				if configStore.checked and os.clock() - configStore.checked < 0.5 then return end
+				configStore.checked = os.clock()
+				local ok, encoded = pcall(HttpService.JSONEncode, HttpService, cfg)
+				if ok and encoded ~= configStore.lastEncoded then saveConfig() end
+			end))
+		end
+	end)
 	if cfg.misc and cfg.misc.vietnamese and controls["Vietnamese"] then
 		controls["Vietnamese"].Set(true)
 	end
