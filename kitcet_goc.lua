@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g11" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g12" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -55929,7 +55929,15 @@ do
 	end
 
 	function smiley:Find(options)
-		if not buffs.Bear and not options.rbc and not cfg.autofarm.betterlineups and not (cfg.autofarm.gooundersmiley and options.gooquest) then
+		-- KIT_CET: Require Boosts For Smiley - chỉ ăn smiley khi đang có đủ các buff đã chọn ở "Configure Boosts"
+		if cfg.autofarm.smileyreqboosts then
+			local ready = self:KcBoostsReady()
+			if not ready then
+				self.session = nil
+				return nil
+			end
+		end
+		if not buffs.Bear and not options.rbc and not cfg.autofarm.betterlineups and not cfg.autofarm.smileyreqboosts and not (cfg.autofarm.gooundersmiley and options.gooquest) then
 			self.session = nil
 			return nil
 		end
@@ -55965,6 +55973,45 @@ do
 			end
 		end
 		return best
+	end
+
+	-- KIT_CET: kiểm tra các buff bắt buộc trước khi ăn smiley
+	smiley.KcBoostChecks = {
+		["Bear Morph"] = function() return buffs.Bear end,
+		["Inspire"] = function() return buffs.Graph and buffs.Graph.inspire end,
+		["Haste"] = function() return buffs.Graph and buffs.Graph.haste end,
+		["Focus"] = function() return buffs.Graph and buffs.Graph.focus end,
+		["Melody"] = function() return buffs.Graph and buffs.Graph.melody end,
+		["Bomb Combo"] = function() return buffs.Graph and buffs.Graph.bombcombo end,
+		["Blue Boost"] = function() return buffs.Graph and buffs.Graph.blueboost end,
+		["Red Boost"] = function() return buffs.Graph and buffs.Graph.redboost end,
+		["Precision"] = function() return buffs.Precision end,
+		["Baby Love"] = function() return buffs.BabyLove end,
+		["Balloon Aura"] = function() return buffs.Graph and buffs.Graph.balloonaura end,
+		["Pop Star Aura"] = function() return buffs["Pop Star Aura"] end,
+		["Scorching Star Aura"] = function() return buffs["Scorching Star Aura"] end,
+		["Gummy Star Aura"] = function() return buffs["Gummy Star Aura"] end,
+		["Guiding Star"] = function() return buffs.Graph and buffs.Graph.guiding end,
+		["Tide Blessing"] = function() return buffs.Graph and buffs.Graph.tideblessing end,
+		["Jelly Bean Sharing"] = function() return buffs.Graph and buffs.Graph.jbshare end,
+		["Field Boost (field đang farm)"] = function() return buffs.Fields and currentFieldName and buffs.Fields[currentFieldName] end,
+	}
+	smiley.KcBoostNames = {
+		"Field Boost (field đang farm)", "Inspire", "Bear Morph", "Haste", "Focus", "Melody", "Bomb Combo",
+		"Blue Boost", "Red Boost", "Precision", "Baby Love", "Balloon Aura", "Pop Star Aura",
+		"Scorching Star Aura", "Gummy Star Aura", "Guiding Star", "Tide Blessing", "Jelly Bean Sharing",
+	}
+	function smiley:KcBoostsReady()
+		local want = cfg.autofarm.smileyboosts
+		if type(want) ~= "table" then return true end
+		for name, on in pairs(want) do
+			local check = on and self.KcBoostChecks[name]
+			if check then
+				local ok, has = pcall(check)
+				if not (ok and has) then return false, name end
+			end
+		end
+		return true
 	end
 
 	function smiley:BuffTarget(options, secondsLeft)
@@ -75214,6 +75261,10 @@ do
 					watchDupedTokens(enabled)
 				end, "autofarm", "betterlineups", { Tooltip = "Collect available nearby buff tokens before claiming a smiley. Preparation is limited to 5 seconds or the known token expiry." })
 				farmFolder.AddDropdown("Lineup Buffs", { "Bear Morph", "Inspire", "Both" }, nil, nil, "autofarm", "lineupbuffs")
+				-- KIT_CET: giống Atlas 1.2 - chỉ ăn smiley khi đang có đủ buff đã chọn
+				if cfg.autofarm.smileyboosts == nil then cfg.autofarm.smileyboosts = false end
+				farmFolder.AddSwitch("Require Boosts For Smiley", nil, "autofarm", "smileyreqboosts", { Tooltip = "Chỉ ăn smiley (duped smiley) khi đang có ĐỦ các buff chọn ở \"Configure Boosts\".\nChưa đủ thì farm bình thường, đủ buff mới quay lại ăn." })
+				farmFolder.AddDropdown("Configure Boosts", state.smiley and state.smiley.KcBoostNames or { "Inspire", "Bear Morph" }, nil, nil, "autofarm", "smileyboosts", { Multiple = true })
 
 				controls["Farm Fires"] = farmFolder.AddSwitch("Farm Fires", function(n)
 					watchFlames(n)
