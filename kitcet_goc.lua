@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g1" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g2" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -80205,6 +80205,1016 @@ Are you sure you want to enable it?]])
 					folder.AddButton("Preset: Treo đêm", state.kitcetPresets.dem, 130)
 					folder.AddButton("Preset: Chơi bình thường", state.kitcetPresets.thuong, 160)
 				end local kcOk, kcErr = pcall(kitcetPresetInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetPresetInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
+				do local function kitcetDiscordInit()
+				-- ===== KIT_CET: Điều khiển script từ Discord =====
+				-- Script tự đọc tin nhắn mới trong 1 kênh Discord (qua bot của bạn) mỗi vài giây, làm theo lệnh và trả lời lại.
+				-- Token bot lưu riêng trong file kitcet_discord.json (thư mục workspace của executor), KHÔNG nằm trong config.
+				do
+					if type(cfg.discordctl) ~= "table" then
+						cfg.discordctl = {}
+					end
+					for key, value in pairs({ enabled = false, channel = "", owner = "", interval = 5, report = 30 }) do
+						if cfg.discordctl[key] == nil then
+							cfg.discordctl[key] = value
+						end
+					end
+
+					local DC_FILE = "kitcet_discord.json"
+					local DC_API = "https://discord.com/api/v10"
+					local dc = { running = false, lastId = nil, gen = 0, warned = false, statusLabel = nil }
+
+					local function dcStatus(text)
+						if dc.statusLabel then
+							pcall(function() dc.statusLabel.Text = "Discord: " .. text end)
+						end
+					end
+
+					local function dcToken()
+						local token = nil
+						pcall(function()
+							if isfile and isfile(DC_FILE) then
+								local data = HttpService:JSONDecode(readfile(DC_FILE))
+								token = type(data) == "table" and data.token or nil
+							end
+						end)
+						if type(token) == "string" and token ~= "" then
+							return token
+						end
+						return nil
+					end
+
+					local function dcSaveToken(token)
+						token = tostring(token or "")
+						token = string.gsub(token, "^%s+", "")
+						token = string.gsub(token, "%s+$", "")
+						token = string.gsub(token, "^[Bb]ot%s+", "")
+						if token == "" then return false end
+						local ok = pcall(function()
+							writefile(DC_FILE, HttpService:JSONEncode({ token = token }))
+						end)
+						return ok
+					end
+
+					local function dcRequest(method, path, body)
+						local token = dcToken()
+						if not token then
+							return nil, "chưa có token bot"
+						end
+						local requestFn = http_request or request or (syn and syn.request)
+						if not requestFn then
+							return nil, "executor không hỗ trợ http request"
+						end
+						local ok, res = pcall(requestFn, {
+							Url = DC_API .. path,
+							Method = method,
+							Headers = {
+								["Authorization"] = "Bot " .. token,
+								["Content-Type"] = "application/json",
+								["User-Agent"] = "DiscordBot (kitcet, 1.0)",
+							},
+							Body = body and HttpService:JSONEncode(body) or nil,
+						})
+						if not ok or type(res) ~= "table" then
+							return nil, "lỗi kết nối: " .. tostring(res)
+						end
+						local code = tonumber(res.StatusCode) or 0
+						if code == 429 then
+							local retry = 2
+							pcall(function() retry = tonumber(HttpService:JSONDecode(res.Body).retry_after) or 2 end)
+							task.wait(math.clamp(retry, 1, 30))
+							return nil, "bị giới hạn tốc độ, thử lại"
+						end
+						if code < 200 or code >= 300 then
+							if (code == 401 or code == 403) and not dc.warned then
+								dc.warned = true
+								pcall(ui.Notify, "Discord Control", code == 401 and "Token bot sai." or "Bot không có quyền đọc/gửi ở kênh này\nhoặc chưa bật Message Content Intent.")
+							end
+							return nil, "HTTP " .. code
+						end
+						local data = true
+						if res.Body and #res.Body > 0 then
+							pcall(function() data = HttpService:JSONDecode(res.Body) end)
+						end
+						return data
+					end
+
+					local function dcSend(text)
+						local channel = tostring(cfg.discordctl.channel or "")
+						if channel == "" then return end
+						text = "**[" .. localPlayer.Name .. "]** " .. tostring(text)
+						if #text > 1900 then
+							text = string.sub(text, 1, 1900) .. "…"
+						end
+						dcRequest("POST", "/channels/" .. channel .. "/messages", { content = text, allowed_mentions = { parse = {} } })
+					end
+
+					-- Cho các phần khác (Treo máy) gửi tin qua Discord khi đang bật
+					state.kitcetDcSend = function(text)
+						if cfg.discordctl.enabled and dc.lastId then
+							dcSend(text)
+						end
+					end
+					-- Gửi ngay (không chờ vòng nghe lệnh khởi động) - dùng cho Vic Scout
+					state.kitcetDcPost = function(text)
+						if cfg.discordctl.enabled then
+							dcSend(text)
+						end
+					end
+
+					-- Gửi embed (báo cáo có khung) qua bot
+					state.kitcetDcEmbed = function(embed)
+						local channel = tostring(cfg.discordctl.channel or "")
+						if not cfg.discordctl.enabled or channel == "" then return false end
+						return dcRequest("POST", "/channels/" .. channel .. "/messages", { embeds = { embed }, allowed_mentions = { parse = {} } }) ~= nil
+					end
+
+					-- So sánh ID Discord (số rất lớn dạng chuỗi)
+					local function snowLess(a, b)
+						a, b = tostring(a), tostring(b)
+						if #a ~= #b then return #a < #b end
+						return a < b
+					end
+
+					local function short(n)
+						n = tonumber(n) or 0
+						local units = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
+						for _, u in ipairs(units) do
+							if n >= u[1] then
+								return string.format("%.2f%s", n / u[1], u[2])
+							end
+						end
+						return tostring(math.floor(n))
+					end
+
+					local function dcOnOff(word)
+						word = string.lower(tostring(word or ""))
+						if word == "on" or word == "bat" or word == "bật" or word == "true" or word == "1" then return true end
+						if word == "off" or word == "tat" or word == "tắt" or word == "false" or word == "0" then return false end
+						return nil
+					end
+
+					local function dcFindControl(name)
+						name = string.lower(name)
+						for key, control in pairs(controls) do
+							if type(key) == "string" and string.lower(key) == name and type(control) == "table" and control.Set then
+								return key, control
+							end
+						end
+						-- Mọi công tắc / thanh trượt / dropdown trong menu (tên tiếng Anh hoặc tiếng Việt)
+						local registry = _G.KitcetCtl or {}
+						if registry[name] then return registry[name].title, registry[name].api, registry[name] end
+						for _, entry in pairs(registry) do
+							local ok, translated = pcall(ui.Tr, entry.title)
+							if ok and type(translated) == "string" and string.lower(translated) == name then
+								return entry.title, entry.api, entry
+							end
+						end
+						return nil
+					end
+
+					local function dcSetSwitch(name, value)
+						local key, control = dcFindControl(name)
+						if not control then
+							return "Không tìm thấy công tắc `" .. name .. "`"
+						end
+						local ok, err = pcall(control.Set, value)
+						if not ok then
+							return "Lỗi khi đổi `" .. key .. "`: " .. tostring(err)
+						end
+						return (value and "✅ Đã BẬT " or "⛔ Đã TẮT ") .. "`" .. key .. "`"
+					end
+
+					local function dcStatusText()
+						local lines = {}
+						pcall(function()
+							local stats = localPlayer.CoreStats
+							local honey = stats.Honey.Value
+							table.insert(lines, "🍯 Mật: " .. short(honey) .. " (kiếm được: " .. short(honey - (state.honeyatstart or honey)) .. ")")
+							table.insert(lines, "🌼 Phấn hoa: " .. short(stats.Pollen.Value) .. " / " .. short(stats.Capacity.Value))
+						end)
+						local up = math.floor(os.clock() - (state.start or os.clock()))
+						table.insert(lines, string.format("⏱️ Đã chạy: %dh %02dm", math.floor(up / 3600), math.floor(up % 3600 / 60)))
+						table.insert(lines, "🚜 Autofarm: " .. (cfg.autofarm.enabled and "BẬT" or "TẮT") .. " | Field: " .. tostring(cfg.autofarm.field1))
+						table.insert(lines, "🧹 Anti Lag: " .. (cfg.antilag.main and "BẬT" or "TẮT") .. " | Super: " .. (cfg.antilag.super and "BẬT" or "TẮT"))
+						if state.kcPerfText then table.insert(lines, "⚙️ " .. state.kcPerfText()) end
+						table.insert(lines, "🔁 Hop: Vicious " .. (cfg.combat.vicioushop and "BẬT" or "TẮT") .. " | Sprout " .. (cfg.sprouts.hop and "BẬT" or "TẮT")
+							.. " | Vic Scout " .. tostring(cfg.vicscout and cfg.vicscout.role or "Off") .. " | Sprout Scout " .. tostring(cfg.sproutscout and cfg.sproutscout.role or "Off"))
+						table.insert(lines, "📈 Tiến trình: " .. (cfg.toys.prog and "BẬT" or "TẮT") .. " | Bee: " .. tostring(state.bees or "?") .. " | Món tiếp: " .. tostring(state.legacyNextItem or "?"))
+						if state.kitcetErrors and #state.kitcetErrors > 0 then
+							table.insert(lines, "⚠️ Lỗi đã ghi: " .. #state.kitcetErrors .. " (gõ `!errors` để xem)")
+						end
+						table.insert(lines, "👥 Người trong server: " .. #game:GetService("Players"):GetPlayers())
+						return table.concat(lines, "\n")
+					end
+
+					local DC_HELP = table.concat({
+						"**Lệnh KIT_CET** (thêm `!acc <tên Roblox>` phía trước để chỉ ra lệnh cho 1 acc)",
+						"`!ping` – acc nào đang online thì trả lời",
+						"`!status` – mật, phấn hoa, field, thời gian chạy",
+						"`!farm on|off` – bật/tắt Autofarm",
+						"`!field <tên field>` – đổi field farm (vd `!field pine tree forest`)",
+						"`!antilag on|off` – bật/tắt Anti Lag",
+						"`!super on|off` – bật/tắt Super Giảm Lag",
+						"`!quests on|off` – bật/tắt nhiệm vụ Beesmas (Honey Bee, Bee Bear…)",
+						"`!prog on|off` – bật/tắt Tự động Tiến trình",
+						"`!rbc [on|off]` – xem round/thống kê RBC hoặc bật/tắt Auto RBC",
+						"`!sprout scout|main|off` – Sprout Scout: alt dò Sprout, main vào farm",
+						"`!baocao` – gửi báo cáo Hop ngay | `!vichop on|off` / `!sprouthop on|off` – Hop 1 acc",
+						"`!server` – xem server + link vào | `!join <JobId>` – vào đúng server đó",
+						"`!blender [list|add <món> <số>|clear|on|off]` – hàng chờ Blender",
+						"`!update` – cập nhật lên bản mới nhất ngay",
+						"`!amulet yes|no` – trả lời bảng amulet đang mở (yes = thay mới, no = giữ cũ)",
+						"`!errors` – xem 10 lỗi gần nhất của script",
+						"`!list [từ khoá]` – tìm tên công tắc/thanh trượt/dropdown (vd `!list vicious`)",
+						"`!value <tên> <giá trị>` – chỉnh thanh trượt/dropdown/công tắc; chọn nhiều thì cách bằng dấu phẩy, `none` để bỏ hết",
+						"`!press <tên nút>` – bấm nút trong menu | `!type <tên ô> <nội dung>` – gõ vào ô nhập",
+						"`!preset dem|thuong` – áp preset Treo đêm / Chơi bình thường",
+						"`!route blue|alt|reset` – đổi route Tiến trình (hoặc dán JSON sau `!route`)",
+						"`!inv` – số bee, Royal Jelly, Ticket, Treat, Stinger…",
+						"`!stopall` – tắt Autofarm + Tiến trình",
+						"`!scout on|off` (alt) / `!main on|off` (acc chính) – Vic Scout: alt dò Vicious, main nhảy vào đánh",
+						"`!reload` – tải lại script mới nhất từ GitHub",
+						"`!configs` / `!config <tên>` – xem / chuyển config",
+						"`!switch <tên công tắc> on|off` – bật/tắt bất kỳ công tắc nào trong menu (tên tiếng Anh, vd `!switch Auto Kill Vicious Bee on`)",
+						"`!set <mục.khoá> <giá trị>` / `!get <mục.khoá>` – sửa/xem config (vd `!set vars.tweenspeed 10`)",
+						"`!rejoin` – vào lại server | `!hop` – đổi server khác | `!leave` – thoát game",
+					}, "\n")
+
+					local dcCommands = {}
+
+					dcCommands.help = function()
+						-- chia thành nhiều tin (Discord giới hạn 2000 ký tự/tin)
+						local chunk = ""
+						for line in string.gmatch(DC_HELP, "[^\n]+") do
+							if #chunk + #line + 1 > 1700 then
+								dcSend(chunk)
+								chunk = ""
+								task.wait(0.5)
+							end
+							chunk = chunk == "" and line or (chunk .. "\n" .. line)
+						end
+						if chunk ~= "" then dcSend(chunk) end
+					end
+					dcCommands.ping = function() dcSend("🟢 Online") end
+					dcCommands.status = function() dcSend("\n" .. dcStatusText()) end
+					dcCommands.report = dcCommands.status
+
+					dcCommands.farm = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!farm on` hoặc `!farm off`") end
+						dcSend(dcSetSwitch("Autofarm", v))
+					end
+					dcCommands.antilag = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!antilag on` hoặc `!antilag off`") end
+						dcSend(dcSetSwitch("Anti Lag", v))
+					end
+					dcCommands.super = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!super on` hoặc `!super off`") end
+						dcSend(dcSetSwitch("Super Anti Lag", v))
+					end
+					dcCommands.quests = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!quests on` hoặc `!quests off`") end
+						dcSend(dcSetSwitch("Beesmas Quests", v))
+					end
+					dcCommands.prog = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!prog on` hoặc `!prog off`") end
+						dcSend(dcSetSwitch("Auto Progression", v))
+					end
+					dcCommands.errors = function()
+						local list = state.kitcetErrors or {}
+						if #list == 0 then return dcSend("✅ Chưa ghi nhận lỗi nào") end
+						local out = {}
+						for i = math.max(1, #list - 9), #list do
+							table.insert(out, string.sub(list[i], 1, 150))
+						end
+						dcSend("**10 lỗi gần nhất:**\n```\n" .. table.concat(out, "\n") .. "\n```")
+					end
+					dcCommands.switch = function(args)
+						local v = dcOnOff(args[#args])
+						if v == nil or #args < 2 then return dcSend("Dùng: `!switch <tên công tắc> on|off`") end
+						local name = table.concat(args, " ", 1, #args - 1)
+						dcSend(dcSetSwitch(name, v))
+					end
+
+					dcCommands.field = function(args)
+						local wanted = string.lower(table.concat(args, " "))
+						if wanted == "" then return dcSend("Dùng: `!field <tên field>`") end
+						local found = nil
+						for _, zone in ipairs(workspace.FlowerZones:GetChildren()) do
+							local lower = string.lower(zone.Name)
+							if lower == wanted or lower == wanted .. " field" or lower == wanted .. " patch" then
+								found = zone.Name
+								break
+							end
+						end
+						if not found then
+							for _, zone in ipairs(workspace.FlowerZones:GetChildren()) do
+								if string.find(string.lower(zone.Name), wanted, 1, true) then
+									found = zone.Name
+									break
+								end
+							end
+						end
+						if not found then return dcSend("Không tìm thấy field `" .. wanted .. "`") end
+						cfg.autofarm.field1 = found
+						pcall(function() controls.Field.SetValue(found) end)
+						saveConfig()
+						-- Khởi động lại Autofarm để đi field mới
+						if cfg.autofarm.enabled and controls["Autofarm"] then
+							pcall(controls["Autofarm"].Set, false)
+							task.wait(0.5)
+							pcall(controls["Autofarm"].Set, true)
+						end
+						dcSend("🌻 Đã đổi field sang **" .. found .. "**")
+					end
+
+					local function dcParseValue(text)
+						local lower = string.lower(text)
+						if lower == "true" or lower == "on" then return true end
+						if lower == "false" or lower == "off" then return false end
+						if tonumber(text) then return tonumber(text) end
+						return text
+					end
+
+					dcCommands.set = function(args)
+						local pathText = args[1]
+						if not pathText or #args < 2 then return dcSend("Dùng: `!set mục.khoá giá_trị` (vd `!set vars.tweenspeed 10`)") end
+						local section, key = string.match(pathText, "^([%w_]+)%.([%w_]+)$")
+						if not section or type(cfg[section]) ~= "table" then return dcSend("Không có mục `" .. tostring(section or pathText) .. "` trong config") end
+						local value = dcParseValue(table.concat(args, " ", 2))
+						local old = cfg[section][key]
+						if old ~= nil and type(old) ~= type(value) then
+							return dcSend("`" .. pathText .. "` đang là kiểu " .. type(old) .. ", không đổi sang " .. type(value) .. " được")
+						end
+						cfg[section][key] = value
+						saveConfig()
+						dcSend("✏️ `" .. pathText .. "`: " .. tostring(old) .. " → **" .. tostring(value) .. "**\n(một số cài đặt cần bật/tắt lại tính năng mới có hiệu lực)")
+					end
+
+					dcCommands.get = function(args)
+						local section, key = string.match(args[1] or "", "^([%w_]+)%.([%w_]+)$")
+						if not section or type(cfg[section]) ~= "table" then return dcSend("Dùng: `!get mục.khoá` (vd `!get autofarm.field1`)") end
+						local value = cfg[section][key]
+						dcSend("`" .. args[1] .. "` = **" .. (type(value) == "table" and HttpService:JSONEncode(value) or tostring(value)) .. "**")
+					end
+
+					dcCommands.rejoin = function()
+						dcSend("🔄 Đang vào lại server…")
+						saveConfig()
+						task.wait(1)
+						TeleportService:Teleport(game.PlaceId, localPlayer)
+					end
+
+					dcCommands.hop = function()
+						dcSend("🔀 Đang đổi server…")
+						saveConfig()
+						task.wait(1)
+						local picked = nil
+						pcall(function()
+							local body = game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100&excludeFullGames=true")
+							local data = HttpService:JSONDecode(body)
+							local options = {}
+							for _, server in ipairs(data.data or {}) do
+								if server.id ~= game.JobId and (server.playing or 0) < (server.maxPlayers or 6) then
+									table.insert(options, server.id)
+								end
+							end
+							if #options > 0 then
+								picked = options[math.random(1, #options)]
+							end
+						end)
+						if picked then
+							TeleportService:TeleportToPlaceInstance(game.PlaceId, picked, localPlayer)
+						else
+							TeleportService:Teleport(game.PlaceId, localPlayer)
+						end
+					end
+
+					dcCommands.leave = function()
+						dcSend("👋 Thoát game")
+						saveConfig()
+						task.wait(1)
+						localPlayer:Kick("KIT_CET: thoát theo lệnh Discord")
+					end
+
+					-- ===== Lệnh mở rộng: điều khiển mọi thứ từ xa =====
+					dcCommands.list = function(args)
+						local word = string.lower(table.concat(args, " "))
+						local names = {}
+						for _, entry in pairs(_G.KitcetCtl or {}) do
+							if word == "" or string.find(string.lower(entry.title), word, 1, true) then
+								local kindName = ({ switch = "bật/tắt", slider = "số", button = "nút → !press", textbox = "ô nhập → !type" })[entry.kind] or (entry.multiple and "chọn nhiều" or "chọn")
+								table.insert(names, entry.title .. " (" .. kindName .. ")")
+							end
+						end
+						table.sort(names)
+						if #names == 0 then return dcSend("Không có mục nào chứa `" .. word .. "`") end
+						local out, size = {}, 0
+						for _, n in ipairs(names) do
+							if size + #n > 1700 then table.insert(out, "… còn " .. (#names - #out) .. " mục, thêm từ khoá để lọc"); break end
+							table.insert(out, n); size += #n + 1
+						end
+						dcSend("**" .. #names .. " mục:**\n" .. table.concat(out, "\n"))
+					end
+
+					dcCommands.value = function(args)
+						if #args < 2 then return dcSend("Dùng: `!value <tên> <giá trị>` (vd `!value Tween Speed 60`, `!value Target Build Blue`)") end
+						-- Tách "tên" và "giá trị": thử tên dài nhất trước để giá trị có thể có dấu cách
+						local key, api, entry, raw
+						for i = #args - 1, 1, -1 do
+							key, api, entry = dcFindControl(string.lower(table.concat(args, " ", 1, i)))
+							if api then raw = table.concat(args, " ", i + 1); break end
+						end
+						if not api then return dcSend("Không tìm thấy mục đó, gõ `!list <từ khoá>` để tìm") end
+						entry = entry or (_G.KitcetCtl or {})[string.lower(key)] or { kind = "switch" }
+						if entry.kind == "textbox" then
+							return dcCommands.type(args)
+						elseif entry.kind == "slider" then
+							local n = tonumber(raw)
+							if not n then return dcSend("`" .. key .. "` cần một con số") end
+							api.Set(n)
+							return dcSend("🎚️ `" .. key .. "` = **" .. tostring(math.clamp(n, entry.min or n, entry.max or n)) .. "**")
+						elseif entry.kind == "dropdown" then
+							if entry.multiple then
+								-- Chọn nhiều: "a, b, c" | "none" để bỏ hết
+								local all = {}
+								if entry.keyed then for k in pairs(entry.items or {}) do table.insert(all, k) end else for _, v in ipairs(entry.items or {}) do table.insert(all, v) end end
+								local chosen, names, missing = {}, {}, {}
+								if string.lower(raw) ~= "none" and string.lower(raw) ~= "không" then
+									for part in string.gmatch(raw, "[^,]+") do
+										local w = string.lower((string.gsub(part, "^%s*(.-)%s*$", "%1")))
+										local hit = nil
+										for _, item in ipairs(all) do
+											if string.lower(tostring(item)) == w then hit = item; break end
+										end
+										if not hit then
+											for _, item in ipairs(all) do
+												if w ~= "" and string.find(string.lower(tostring(item)), w, 1, true) then hit = item; break end
+											end
+										end
+										if hit then chosen[hit] = true; table.insert(names, tostring(hit)) elseif w ~= "" then table.insert(missing, w) end
+									end
+								end
+								if entry.blacklist then
+									-- Dropdown kiểu "loại trừ": config lưu các mục KHÔNG chọn
+									local stored = {}
+									for _, item in ipairs(all) do if not chosen[item] then stored[item] = true end end
+									local prev = entry.cfg and entry.key and entry.cfg[entry.key]
+									if entry.cfg and entry.key then entry.cfg[entry.key] = stored end
+									if entry.cb then pcall(entry.cb, stored, prev) end
+									saveConfig()
+								else
+									pcall(api.Set, chosen)
+								end
+								local msg = "📋 `" .. key .. "` = **" .. (#names > 0 and table.concat(names, ", ") or "(trống)") .. "**"
+								if #missing > 0 then msg ..= "\n⚠️ Không có mục: " .. table.concat(missing, ", ") end
+								return dcSend(msg)
+							end
+							local wanted = string.lower(raw)
+							local picked = nil
+							local function try(item)
+								if string.lower(tostring(item)) == wanted then picked = item end
+							end
+							if entry.keyed then for k in pairs(entry.items or {}) do try(k) end else for _, v in ipairs(entry.items or {}) do try(v) end end
+							picked = picked or raw
+							if entry.cfg and entry.key then entry.cfg[entry.key] = picked end
+							api.Set(picked)
+							if entry.cb then pcall(entry.cb, picked) end
+							saveConfig()
+							return dcSend("📋 `" .. key .. "` = **" .. tostring(picked) .. "**")
+						else
+							local v = dcOnOff(raw)
+							if v == nil then return dcSend("`" .. key .. "` là công tắc, dùng on/off") end
+							return dcSend(dcSetSwitch(key, v))
+						end
+					end
+
+					-- Tìm nút / ô nhập theo tên (đúng tên trước, rồi tên tiếng Việt, rồi chứa từ khoá)
+					local function dcFindKind(name, kind)
+						name = string.lower(name)
+						local registry = _G.KitcetCtl or {}
+						local e = registry[name]
+						if e and e.kind == kind then return e end
+						for _, entry in pairs(registry) do
+							if entry.kind == kind then
+								local ok, tr = pcall(ui.Tr, entry.title)
+								if ok and type(tr) == "string" and string.lower(tr) == name then return entry end
+							end
+						end
+						return nil
+					end
+
+					local function dcTypeInto(entry, raw)
+						local value = raw
+						if entry.number then
+							value = tonumber(raw)
+							if not value then return "`" .. entry.title .. "` cần một con số" end
+						end
+						pcall(function() entry.box.Text = tostring(value) end)
+						local ok, err = pcall(entry.cb, value)
+						if not ok then return "Lỗi ở `" .. entry.title .. "`: " .. tostring(err) end
+						return "⌨️ Đã nhập vào `" .. entry.title .. "`: " .. string.sub(tostring(value), 1, 80)
+					end
+
+					dcCommands.press = function(args)
+						local name = table.concat(args, " ")
+						if name == "" then return dcSend("Dùng: `!press <tên nút>` (gõ `!list <từ khoá>` để tìm nút)") end
+						local entry = dcFindKind(name, "button")
+						if not entry then
+							-- không có tên đúng: lấy nút duy nhất chứa từ khoá
+							local hits = {}
+							for _, e in pairs(_G.KitcetCtl or {}) do
+								if e.kind == "button" and string.find(string.lower(e.title), string.lower(name), 1, true) then table.insert(hits, e) end
+							end
+							if #hits == 1 then entry = hits[1]
+							elseif #hits > 1 then
+								local t = {}
+								for i = 1, math.min(#hits, 15) do t[i] = hits[i].title end
+								return dcSend("Có " .. #hits .. " nút khớp, ghi rõ hơn:\n" .. table.concat(t, "\n"))
+							else return dcSend("Không tìm thấy nút `" .. name .. "`") end
+						end
+						task.spawn(function()
+							local ok, err = pcall(entry.cb)
+							if not ok then dcSend("Lỗi khi bấm `" .. entry.title .. "`: " .. tostring(err)) end
+						end)
+						dcSend("🔘 Đã bấm `" .. entry.title .. "`")
+					end
+
+					dcCommands.type = function(args)
+						if #args < 2 then return dcSend("Dùng: `!type <tên ô> <nội dung>` (gõ `!list <từ khoá>` để tìm ô)") end
+						for i = #args - 1, 1, -1 do
+							local entry = dcFindKind(table.concat(args, " ", 1, i), "textbox")
+							if entry then return dcSend(dcTypeInto(entry, table.concat(args, " ", i + 1))) end
+						end
+						dcSend("Không tìm thấy ô nhập đó, gõ `!list <từ khoá>` để tìm")
+					end
+
+					dcCommands.blender = function(args)
+						local api = state.kcBlenderApi
+						if not api then return dcSend("Chưa có Hàng chờ Blender") end
+						local sub = string.lower(args[1] or "list")
+						if sub == "add" then
+							local count = tonumber(args[#args])
+							local last = count and #args - 1 or #args
+							local name = table.concat(args, " ", 2, last)
+							local key = api.find(name)
+							if not key then return dcSend("Không có món `" .. name .. "` (vd `!blender add red extract 5`)") end
+							api.add(key, count or 1)
+							dcSend("➕ Đã thêm " .. key .. " x" .. (count or 1) .. "\n" .. api.text())
+						elseif sub == "clear" then
+							api.clear(); dcSend("🗑️ Đã xoá hết hàng chờ")
+						elseif sub == "on" or sub == "off" then
+							api.setEnabled(sub == "on"); dcSend("🧪 Auto Blender Queue: " .. string.upper(sub))
+						else
+							dcSend(api.text())
+						end
+					end
+
+					dcCommands.amulet = function(args)
+						if not state.kcAmuletPress then return dcSend("Chưa sẵn sàng") end
+						local a = string.lower(args[1] or "")
+						if a ~= "yes" and a ~= "no" then return dcSend("Dùng: `!amulet yes` (thay mới) hoặc `!amulet no` (giữ cũ)") end
+						dcSend(state.kcAmuletPress(a == "yes"))
+					end
+					dcCommands.update = function()
+						if not state.kcForceUpdate then return dcSend("Chưa sẵn sàng") end
+						if state.kcForceUpdate() then
+							dcSend("🔄 Sẽ cập nhật lên bản mới nhất (đợi lúc rảnh rồi vào lại đúng server)")
+						else
+							dcSend("Không lấy được bản mới từ GitHub, thử lại sau")
+						end
+					end
+
+					dcCommands.server = function()
+						local players = #game:GetService("Players"):GetPlayers()
+						local link = "https://www.roblox.com/games/start?placeId=" .. game.PlaceId .. "&gameInstanceId=" .. game.JobId
+						dcSend("🖥️ Server: `" .. game.JobId .. "` · " .. players .. " người\nVào cùng server: " .. link .. "\nAcc khác vào theo: `!acc <tên> join " .. game.JobId .. "`")
+					end
+					dcCommands.join = function(args)
+						local jobId = args[1] and string.match(args[1], "[%w%-]+")
+						if not jobId or #jobId < 30 then return dcSend("Dùng: `!join <JobId>` (lấy JobId bằng `!server`)") end
+						if jobId == game.JobId then return dcSend("Đang ở server đó rồi") end
+						dcSend("🚀 Đang vào server `" .. jobId .. "`…")
+						saveConfig(true)
+						pcall(_G.KitcetQueueSelf)
+						task.wait(1)
+						local ok, err = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, jobId, localPlayer) end)
+						if not ok then dcSend("Không vào được: " .. tostring(err)) end
+					end
+
+					-- báo cáo Hop (không dùng tên "hop": "!hop" là lệnh đổi server có sẵn)
+					dcCommands.baocao = function()
+						if not state.kcHopReportSend then return dcSend("Chưa có báo cáo Hop") end
+						if not state.kcHopReportSend() then dcSend("Chưa gửi được báo cáo Hop") end
+					end
+					dcCommands.hopreport = dcCommands.baocao
+					dcCommands.vichop = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!vichop on` hoặc `!vichop off`") end
+						dcSend(dcSetSwitch("Vicious Server Hop", v))
+					end
+					dcCommands.sprouthop = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!sprouthop on` hoặc `!sprouthop off`") end
+						dcSend(dcSetSwitch("Sprout Server Hop", v))
+					end
+
+					dcCommands.sprout = function(args)
+						local which = string.lower(args[1] or "")
+						local role = (which == "scout" and "Scout") or (which == "main" and "Main") or ((which == "off" or which == "tat" or which == "tắt") and "Off") or nil
+						if not role or not state.kitcetSproutSetRole then return dcSend("Dùng: `!sprout scout` | `!sprout main` | `!sprout off`") end
+						state.kitcetSproutSetRole(role)
+						dcSend("🌱 Sprout Scout: **" .. role .. "**")
+					end
+
+					dcCommands.rbc = function(args)
+						local v = dcOnOff(args[1])
+						if v ~= nil then return dcSend(dcSetSwitch("Auto RBC", v)) end
+						dcSend("\n" .. (state.kcRbcText and state.kcRbcText() or "Chưa có thống kê RBC"))
+					end
+
+					dcCommands.preset = function(args)
+						local which = string.lower(args[1] or "")
+						local presets = state.kitcetPresets or {}
+						if which == "dem" or which == "đêm" or which == "night" then presets.dem()
+						elseif which == "thuong" or which == "thường" or which == "normal" then presets.thuong()
+						else return dcSend("Dùng: `!preset dem` hoặc `!preset thuong`") end
+						dcSend("✅ Đã áp preset `" .. which .. "`")
+					end
+
+					dcCommands.route = function(args)
+						local which = string.lower(args[1] or "")
+						local text = nil
+						if which == "blue" then
+							text = '[{"Type":"Codes","Data":["38217","BeesBuzz123","BopMaster","Connoisseur","Crawlers","777","Nectar","Roof","Wax"]},{"Type":"Codes","Data":"ClubBean","Bees":15},{"Type":"Codes","Data":"ThreeBeeVee","Bees":35},{"Type":"Field","Data":["Blue Flower Field","Bamboo Field","Pine Tree Forest"]},{"Type":"Event Bee","Data":["Tabby","Festive","Gummy","Vicious","Puppy","Photon","Cobalt","Crimson"]},{"Type":"Purchase","Data":["Backpack","Magnet","Canister","Vacuum","Belt Pocket","Compressor","Super-Scooper","Helmet","Port-O-Hive","Electro-Magnet","Honey Dipper","Propeller Hat","Looker Guard","Brave Guard","Hiking Boots","Belt Bag","Bubble Wand","Basic Sprinkler","PlasticPlanter","Beekeeper\'s Mask","Beekeeper\'s Boots","Mondo Belt Bag","Blue Port-O-Hive","Silver Soakers","Elite Blue Guard","CandyPlanter","Glider","Porcelain Dipper","Porcelain Port-O-Hive","Blue ClayPlanter","Bubble Mask","Cobalt Guard","Golden Gushers","TackyPlanter","Diamond Mask","Honeycomb Belt","Diamond Drenchers","Coconut Canister","PesticidePlanter","The Supreme Saturator","Gummy Boots","PetalPlanter"],"Craft":true}]'
+						elseif which == "alt" then
+							text = '[{"Type":"Codes","Data":["38217","BeesBuzz123","BopMaster","Connoisseur","Crawlers","777","Nectar","Roof","Wax"]},{"Type":"Codes","Data":"ClubBean","Bees":15},{"Type":"Codes","Data":"ThreeBeeVee","Bees":35},{"Type":"Field","Data":["Blue Flower Field","Bamboo Field","Pine Tree Forest"]},{"Type":"Event Bee","Data":["Gummy","Vicious"]},{"Type":"Purchase","Data":["Backpack","Magnet","Canister","Vacuum","Belt Pocket","Compressor","Super-Scooper","Helmet","Port-O-Hive","Electro-Magnet","Honey Dipper","Propeller Hat","Hiking Boots","Belt Bag","Bubble Wand","Basic Sprinkler","PlasticPlanter","Beekeeper\'s Mask","Beekeeper\'s Boots","Mondo Belt Bag","Blue Port-O-Hive","Silver Soakers","CandyPlanter","Blue ClayPlanter","Bubble Mask","Golden Gushers","Diamond Mask","Honeycomb Belt"],"Craft":true}]'
+						elseif which == "reset" or which == "default" then
+							cfg.toys.route = false
+							remoteData.time = nil
+							saveConfig()
+							return dcSend("↩️ Đã về route mặc định")
+						elseif string.sub(which, 1, 1) == "[" then
+							text = table.concat(args, " ")
+						else
+							return dcSend("Dùng: `!route blue` | `!route alt` | `!route reset` | `!route [json...]`")
+						end
+						local ok, route = pcall(HttpService.JSONDecode, HttpService, text)
+						if not ok or type(route) ~= "table" then return dcSend("Route JSON không hợp lệ") end
+						cfg.toys.route = route
+						remoteData.time = nil
+						saveConfig()
+						dcSend("🗺️ Đã nạp route `" .. which:sub(1, 20) .. "`. Bật bằng `!prog on`")
+					end
+
+					dcCommands.inv = function()
+						local data = gameApi:Cache() or {}
+						local eggs = data.Eggs or {}
+						local lines = { "🐝 Bee: " .. tostring(state.bees or "?") }
+						for _, item in ipairs({ "RoyalJelly", "Ticket", "Treat", "Stinger", "Gumdrops", "MagicBean", "Glue", "Oil", "Enzymes", "Glitter", "BlueExtract", "RedExtract", "StarJelly", "Present" }) do
+							if eggs[item] and eggs[item] > 0 then table.insert(lines, item .. ": " .. short(eggs[item])) end
+						end
+						dcSend("\n" .. table.concat(lines, "\n"))
+					end
+
+					dcCommands.scout = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!acc <alt> !scout on|off`") end
+						if state.kitcetScoutSetRole then state.kitcetScoutSetRole(v and "Scout" or "Off") end
+						dcSend(v and "🔎 Đã bật Scout: nhảy server dò Vicious" or "⛔ Đã tắt Scout")
+					end
+					dcCommands.main = function(args)
+						local v = dcOnOff(args[1])
+						if v == nil then return dcSend("Dùng: `!acc <main> !main on|off`") end
+						if state.kitcetScoutSetRole then state.kitcetScoutSetRole(v and "Main" or "Off") end
+						dcSend(v and "⚔️ Đã bật Main: chờ Scout báo Vicious" or "⛔ Đã tắt Main")
+					end
+					dcCommands.stopall = function()
+						pcall(dcSetSwitch, "Autofarm", false)
+						pcall(dcSetSwitch, "Auto Progression", false)
+						dcSend("⏹️ Đã tắt Autofarm và Tự động Tiến trình")
+					end
+
+					local KITCET_URL = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_goc.lua"
+					dcCommands.reload = function()
+						dcSend("♻️ Đang tải lại script từ GitHub…")
+						saveConfig()
+						task.wait(1)
+						_G.AtlasByBlubRequestedConfig = tostring(state.config) .. ".json"
+						loadstring(game:HttpGet(KITCET_URL))()
+					end
+
+					dcCommands.configs = function()
+						local names = {}
+						for _, path in ipairs(listfiles and listfiles("atlas") or {}) do
+							local n = string.match(path, "([^/\\]+)%.json$")
+							if n and n ~= "default" then table.insert(names, n) end
+						end
+						table.sort(names)
+						dcSend("📁 Config: " .. (#names > 0 and table.concat(names, ", ") or "(trống)") .. "\nĐang dùng: **" .. tostring(state.config) .. "**")
+					end
+
+					dcCommands.config = function(args)
+						local n = table.concat(args, " ")
+						if n == "" then return dcSend("Dùng: `!config <tên>` (gõ `!configs` để xem danh sách)") end
+						if not isfile("atlas/" .. n .. ".json") then return dcSend("Không có config `" .. n .. "`") end
+						dcSend("📂 Đang chuyển sang config **" .. n .. "**…")
+						saveConfig()
+						task.wait(1)
+						_G.AtlasByBlubRequestedConfig = n .. ".json"
+						loadstring(game:HttpGet(KITCET_URL))()
+					end
+
+					local function dcHandle(content)
+						content = string.gsub(tostring(content or ""), "^%s+", "")
+						if string.sub(content, 1, 1) ~= "!" then return end
+						local words = {}
+						for word in string.gmatch(string.sub(content, 2), "%S+") do
+							table.insert(words, word)
+						end
+						if #words == 0 then return end
+						-- !acc <tên> <lệnh...>: chỉ acc đúng tên mới làm
+						if string.lower(words[1]) == "acc" then
+							local target = string.lower(words[2] or "")
+							if target ~= "all" and target ~= string.lower(localPlayer.Name) and target ~= string.lower(localPlayer.DisplayName) then
+								return
+							end
+							table.remove(words, 1)
+							table.remove(words, 1)
+							if #words == 0 then return end
+						end
+						local name = string.lower(table.remove(words, 1))
+						local fn = dcCommands[name]
+						if not fn then
+							return dcSend("Không có lệnh `!" .. name .. "`, gõ `!help`")
+						end
+						local ok, err = pcall(fn, words)
+						if not ok then
+							dcSend("⚠️ Lỗi khi chạy `!" .. name .. "`: " .. tostring(err))
+						end
+					end
+
+					local function dcLoop()
+						if dc.running then return end
+						dc.running = true
+						dc.gen += 1
+						local myGen = dc.gen
+						dc.lastId = nil
+						dc.warned = false
+						dc.lastReport = os.clock()
+						-- Báo về Discord khi bị kick / mất kết nối
+						if not connections:Get("kitcet_dc_error") then
+							connections:Add("kitcet_dc_error", game:GetService("GuiService").ErrorMessageChanged:Connect(function(message)
+								if message and message ~= "" and cfg.discordctl.enabled then
+									dcSend("⚠️ Mất kết nối / bị kick: " .. tostring(message))
+								end
+							end))
+						end
+						while cfg and cfg.discordctl and cfg.discordctl.enabled and dc.gen == myGen do
+							local reportMins = tonumber(cfg.discordctl.report) or 0
+							if reportMins > 0 and dc.lastId and os.clock() - dc.lastReport >= reportMins * 60 then
+								dc.lastReport = os.clock()
+								pcall(function() dcSend("📊 Báo cáo định kỳ\n" .. dcStatusText()) end)
+							end
+							local channel = tostring(cfg.discordctl.channel or "")
+							local owner = tostring(cfg.discordctl.owner or "")
+							if channel == "" or owner == "" or not dcToken() then
+								dcStatus("thiếu token / Channel ID / ID của bạn")
+							elseif not dc.lastId then
+								-- Lần đầu: bỏ qua tin nhắn cũ, chỉ nghe lệnh mới từ bây giờ
+								local data, err = dcRequest("GET", "/channels/" .. channel .. "/messages?limit=1")
+								if type(data) == "table" then
+									dc.lastId = data[1] and data[1].id or "0"
+									dcStatus("đã kết nối, đang nghe lệnh")
+									dcSend("🟢 Online. Gõ `!help` để xem lệnh.")
+								else
+									dcStatus("lỗi: " .. tostring(err))
+								end
+							else
+								local data, err = dcRequest("GET", "/channels/" .. channel .. "/messages?limit=20&after=" .. dc.lastId)
+								if type(data) == "table" then
+									table.sort(data, function(a, b) return snowLess(a.id, b.id) end)
+									for _, msg in ipairs(data) do
+										if snowLess(dc.lastId, msg.id) then
+											dc.lastId = msg.id
+										end
+										local author = msg.author
+										-- Tin báo Vicious từ acc Scout (do bot gửi) -> acc Main xử lý
+										if author and (author.bot or tostring(author.id) == owner) and state.kitcetScoutMsg and string.find(tostring(msg.content or ""), "VICSCOUT|", 1, true) then
+											task.spawn(pcall, state.kitcetScoutMsg, tostring(msg.content))
+										end
+										-- Tin báo Sprout từ acc Sprout Scout
+										if author and (author.bot or tostring(author.id) == owner) and state.kitcetSproutMsg and string.find(tostring(msg.content or ""), "SPROUTSCOUT|", 1, true) then
+											task.spawn(pcall, state.kitcetSproutMsg, tostring(msg.content))
+										end
+										-- Chỉ nghe lệnh của đúng chủ (ID Discord của bạn), bỏ qua bot
+										if author and not author.bot and tostring(author.id) == owner then
+											task.spawn(dcHandle, msg.content)
+										end
+									end
+									dcStatus("đang nghe lệnh")
+								elseif err then
+									dcStatus("lỗi: " .. tostring(err))
+								end
+							end
+							task.wait(math.clamp(tonumber(cfg.discordctl.interval) or 5, 2, 60))
+						end
+						if dc.gen == myGen then
+							dc.running = false
+							dcStatus("đã tắt")
+						end
+					end
+
+					-- ===== Menu (tab Webhook) =====
+					local dcFolder = controls.webhook.AddFolder("Discord Control", true)
+					controls["Discord Control"] = dcFolder.AddSwitch("Điều khiển qua Discord", function(n)
+						if n then
+							task.spawn(dcLoop)
+						else
+							dc.gen += 1
+							dc.running = false
+							dcStatus("đã tắt")
+						end
+					end, "discordctl", "enabled", { Tooltip = "Gõ lệnh trong kênh Discord để điều khiển script khi không ngồi máy.\nGõ !help trong kênh để xem lệnh." })
+
+					dcFolder.AddTextBox("Dán Bot Token vào đây (lưu riêng)", function(text)
+						if text and text ~= "" then
+							if dcSaveToken(text) then
+								dc.warned = false
+								dc.lastId = nil
+								ui.Notify("Discord Control", "Đã lưu token vào " .. DC_FILE)
+							else
+								ui.Notify("Discord Control", "Không lưu được token (executor không có writefile?)")
+							end
+						end
+					end, nil, true, { Clear = true })
+
+					dcFolder.AddTextBox("Channel ID", function(text)
+						text = string.match(tostring(text or ""), "%d+") or ""
+						if text ~= cfg.discordctl.channel then
+							cfg.discordctl.channel = text
+							dc.lastId = nil
+							saveConfig()
+						end
+					end, cfg.discordctl.channel ~= "" and cfg.discordctl.channel or nil, true)
+
+					dcFolder.AddTextBox("ID Discord của bạn", function(text)
+						text = string.match(tostring(text or ""), "%d+") or ""
+						if text ~= cfg.discordctl.owner then
+							cfg.discordctl.owner = text
+							saveConfig()
+						end
+					end, cfg.discordctl.owner ~= "" and cfg.discordctl.owner or nil, true)
+
+					local dcInterval = dcFolder.AddSlider("Kiểm tra lệnh mỗi (giây)", nil, 2, 30, "discordctl", "interval", { Left = true })
+					pcall(dcInterval.Set, tonumber(cfg.discordctl.interval) or 5)
+					local dcReport = dcFolder.AddSlider("Báo cáo định kỳ (phút, 0 = tắt)", nil, 0, 180, "discordctl", "report", { Left = true })
+					pcall(dcReport.Set, tonumber(cfg.discordctl.report) or 30)
+
+					dcFolder.AddButton("Gửi thử", function()
+						task.spawn(function()
+							local channel = tostring(cfg.discordctl.channel or "")
+							if channel == "" or not dcToken() then
+								ui.Notify("Discord Control", "Cần nhập token và Channel ID trước")
+								return
+							end
+							dc.warned = false
+							local data, err = dcRequest("POST", "/channels/" .. channel .. "/messages", { content = "**[" .. localPlayer.Name .. "]** ✅ KIT_CET kết nối OK", allowed_mentions = { parse = {} } })
+							ui.Notify("Discord Control", data and "Gửi thành công, xem kênh Discord" or ("Lỗi: " .. tostring(err)))
+						end)
+					end, 110)
+
+					dc.statusLabel = dcFolder.AddLabel("Discord: chưa bật")
+					dcFolder.AddLabel("Token lưu trong file " .. DC_FILE .. ", không nằm trong config.")
+				end
+				end local kcOk, kcErr = pcall(kitcetDiscordInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetDiscordInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+
+				do local function kitcetToolsInit()
+				-- ===== KIT_CET: Ghi lỗi + báo bản mới =====
+					local ERR_FILE = "kitcet_errors.txt"
+					local errors = {}
+					local seen = {}
+					local dirty = false
+					state.kitcetErrors = errors
+					local LogService = game:GetService("LogService")
+					connections:Cancel("kitcet_errlog")
+					connections:Add("kitcet_errlog", LogService.MessageOut:Connect(function(message, messageType)
+						if messageType ~= Enum.MessageType.MessageError then return end
+						message = tostring(message)
+						local key = string.sub(message, 1, 200)
+						if seen[key] then return end
+						seen[key] = true
+						table.insert(errors, os.date("%H:%M:%S") .. " " .. message)
+						if #errors > 200 then table.remove(errors, 1) end
+						dirty = true
+					end))
+					threads:Cancel("kitcet_errsave")
+					threads:Add("kitcet_errsave", function()
+						while task.wait(10) do
+							if dirty and writefile then
+								dirty = false
+								pcall(writefile, ERR_FILE, "KIT_CET - " .. localPlayer.Name .. "\n" .. table.concat(errors, "\n"))
+							end
+						end
+					end)
+
+					local folder = controls.debug.AddFolder("Lỗi & Cập nhật", true)
+					local errLabel = folder.AddLabel("Lỗi đã ghi: 0")
+					folder.AddButton("Copy lỗi", function()
+						if #errors == 0 then return ui.Notify("KIT_CET", "Chưa có lỗi nào") end
+						if setclipboard then
+							setclipboard(table.concat(errors, "\n"))
+							ui.Notify("KIT_CET", "Đã copy " .. #errors .. " lỗi, dán gửi cho người sửa")
+						else
+							ui.Notify("KIT_CET", "Mở file " .. ERR_FILE .. " trong thư mục workspace")
+						end
+					end, 90)
+					folder.AddButton("Xoá lỗi", function()
+						table.clear(errors); table.clear(seen); dirty = true
+					end, 80)
+
+					-- Báo khi repo GitHub có bản mới hơn bản đang chạy
+					local API = "https://api.github.com/repos/baokhangle007/KIT_CET/commits?path=kitcet_goc.lua&per_page=1"
+					local updLabel = folder.AddLabel("Phiên bản: " .. (_G.KitcetVersion or "?") .. " (" .. tostring(_G.KitcetBuild or "?") .. ")")
+					-- Dùng chung kết quả cho mọi acc trên máy, 10 phút mới hỏi GitHub 1 lần
+					-- (GitHub chỉ cho 60 lần/giờ; acc Scout nhảy server liên tục sẽ hết lượt)
+					local SHA_FILE = "kitcet_sha.json"
+					local function latestSha()
+						local cached = nil
+						pcall(function()
+							if isfile and isfile(SHA_FILE) then
+								local d = HttpService:JSONDecode(readfile(SHA_FILE))
+								if type(d) == "table" and d.sha and os.time() - (tonumber(d.t) or 0) < 600 then cached = d.sha end
+							end
+						end)
+						if cached then return cached end
+						local ok, body = pcall(game.HttpGet, game, API)
+						if not ok or type(body) ~= "string" then return nil end
+						local sha = string.match(body, '"sha"%s*:%s*"(%x+)"')
+						if sha then pcall(function() if writefile then writefile(SHA_FILE, HttpService:JSONEncode({ sha = sha, t = os.time() })) end end) end
+						return sha
+					end
+					if type(cfg.kcupdate) ~= "table" then cfg.kcupdate = { auto = false } end
+					folder.AddSwitch("Tự cập nhật khi có bản mới", nil, "kcupdate", "auto", { Tooltip = "Có bản mới trên GitHub thì đợi lúc rảnh (không đánh Vicious, không RBC, không Robo Repair)\nrồi tự vào lại đúng server này để chạy bản mới." })
+					local function busyNow()
+						if state.viciousHop and state.viciousHop.fighting then return true end
+						if state.roboRepair and state.roboRepair:IsActive() then return true end
+						local inRbc = false
+						pcall(function()
+							local g = localPlayer.PlayerGui.ScreenGui.ChallengeInfo.RBChallengeInfo
+							inRbc = g.Visible and g.Position.X.Scale < 0.9
+						end)
+						return inRbc
+					end
+					local function applyUpdate(sha)
+						-- bỏ bản lưu cũ để lần chạy lại tải bản mới
+						pcall(function() if delfile and isfile and isfile("kitcet_goc_cache.lua.t") then delfile("kitcet_goc_cache.lua.t") end end)
+						local deadline = os.clock() + 1800
+						while busyNow() and os.clock() < deadline do task.wait(20) end
+						if state.kitcetDcSend then pcall(state.kitcetDcSend, "🔄 Đang tự cập nhật KIT_CET (vào lại server)") end
+						saveConfig(true)
+						-- tải đúng bản mới theo mã commit (không bị bộ nhớ đệm 5 phút của GitHub trả bản cũ)
+						local q = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+						if q then pcall(q, _G.KitcetReloadCode("https://raw.githubusercontent.com/baokhangle007/KIT_CET/" .. sha .. "/kitcet_goc.lua")) end
+						task.wait(2)
+						pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, localPlayer) end)
+					end
+					-- Cập nhật ngay (lệnh !update): lấy mã bản mới nhất, bỏ qua bộ nhớ dùng chung
+					state.kcForceUpdate = function()
+						pcall(function() if delfile and isfile and isfile(SHA_FILE) then delfile(SHA_FILE) end end)
+						local sha = latestSha()
+						if not sha then return false end
+						task.spawn(applyUpdate, sha)
+						return true
+					end
+					threads:Cancel("kitcet_update")
+					threads:Add("kitcet_update", function()
+						local startSha = latestSha()
+						pcall(function() updLabel.Text = "Phiên bản: " .. (_G.KitcetVersion or "?") .. " " .. tostring(_G.KitcetBuild or "") .. (startSha and (" (" .. string.sub(startSha, 1, 7) .. ")") or "") end)
+						local notified = false
+						while cfg do
+							for _ = 1, 60 do
+								task.wait(30)
+								pcall(function() errLabel.Text = "Lỗi đã ghi: " .. #errors end)
+							end
+							local sha = latestSha()
+							if startSha and sha and sha ~= startSha and not notified then
+								notified = true
+								pcall(function() updLabel.Text = "Có bản mới: " .. string.sub(sha, 1, 7) .. " (chạy lại script)" end)
+								pcall(ui.Notify, "KIT_CET", "Có bản mới trên GitHub, chạy lại script để cập nhật")
+								if state.kitcetDcSend then task.spawn(pcall, state.kitcetDcSend, "🆕 Có bản KIT_CET mới trên GitHub" .. (cfg.kcupdate.auto and ", sẽ tự cập nhật lúc rảnh" or ", chạy lại script để cập nhật")) end
+								-- bản lưu cũ hết hạn ngay để lần nhảy server sau tải bản mới
+								pcall(function() if delfile and isfile and isfile("kitcet_goc_cache.lua.t") then delfile("kitcet_goc_cache.lua.t") end end)
+								if cfg.kcupdate.auto then task.spawn(applyUpdate, sha) end
+							end
+						end
+					end)
+				end local kcOk, kcErr = pcall(kitcetToolsInit) if not kcOk then warn("[KIT_CET] lỗi khởi tạo kitcetToolsInit: " .. tostring(kcErr)) end end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 
 
