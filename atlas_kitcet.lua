@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b25" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b26" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -4358,7 +4358,7 @@ end))
 		ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
 		ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.X
 		ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.X
-		ScrollingFrame.ScrollBarThickness = 2
+		ScrollingFrame.ScrollBarThickness = 0
 		UIPadding2.PaddingRight = UDim.new(0, 4)
 		UIPadding2.PaddingBottom = UDim.new(0, 0)
 		UIListLayout3.FillDirection = Enum.FillDirection.Horizontal
@@ -74967,6 +74967,62 @@ end
 	Home.AddHorizontalAlignment()
 	local sessionHoneyLabel = Home.AddLabel("Session Honey: 0?")
 	local honeyPerHourLabel = Home.AddLabel("Honey per Hour: 0?")
+	if _G.KitcetModernUI then -- KIT_CET: 4 số liệu thành thẻ 2x2
+		pcall(function()
+			local box = uptimeLabel.Parent
+			for _, child in ipairs(box:GetChildren()) do
+				if child.Name == "HorizontalAlignment" then child.Visible = false end
+			end
+			local holder = Home.AddLabel("")
+			holder.Name = "KcStats"
+			holder.Size = UDim2.new(1, -10, 0, 124)
+			holder.LayoutOrder = uptimeLabel.LayoutOrder
+			local grid = Instance.new("UIGridLayout")
+			grid.CellSize = UDim2.new(0.5, -4, 0, 58)
+			grid.CellPadding = UDim2.new(0, 8, 0, 8)
+			grid.SortOrder = Enum.SortOrder.LayoutOrder
+			grid.Parent = holder
+			local function card(order, caption, source)
+				local f = Instance.new("Frame")
+				f.LayoutOrder = order
+				f.BackgroundColor3 = Color3.fromRGB(22, 29, 44)
+				f.BorderSizePixel = 0
+				f.Parent = holder
+				local c = Instance.new("UICorner")
+				c.CornerRadius = UDim.new(0, 10)
+				c.Parent = f
+				local cap = Instance.new("TextLabel")
+				cap.BackgroundTransparency = 1
+				cap.Font = Enum.Font.Gotham
+				cap.TextSize = 11
+				cap.TextColor3 = Color3.fromRGB(150, 160, 182)
+				cap.TextXAlignment = Enum.TextXAlignment.Left
+				cap.Position = UDim2.new(0, 12, 0, 8)
+				cap.Size = UDim2.new(1, -24, 0, 14)
+				cap.Text = caption
+				cap.Parent = f
+				local val = Instance.new("TextLabel")
+				val.BackgroundTransparency = 1
+				val.Font = Enum.Font.GothamMedium
+				val.TextSize = 18
+				val.TextColor3 = Color3.fromRGB(236, 240, 248)
+				val.TextXAlignment = Enum.TextXAlignment.Left
+				val.Position = UDim2.new(0, 12, 0, 26)
+				val.Size = UDim2.new(1, -24, 0, 24)
+				val.Parent = f
+				local function sync()
+					val.Text = string.match(source.Text, ":%s*(.-)%s*$") or source.Text
+				end
+				sync()
+				source:GetPropertyChangedSignal("Text"):Connect(sync)
+				source.Visible = false
+			end
+			card(1, "Thời gian chạy", uptimeLabel)
+			card(2, "Server đã mở", serverUptimeLabel)
+			card(3, "Mật kiếm được", sessionHoneyLabel)
+			card(4, "Mật / giờ", honeyPerHourLabel)
+		end)
+	end
  state.dev.driveLabels={}
  -- KIT_CET: bỏ 4 dòng "drives fed to Digital / hour" ở tab Home
  -- Sampling starts in the Stats loop after the game API is ready.
