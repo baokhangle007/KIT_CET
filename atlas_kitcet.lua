@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b12" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b13" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -82808,7 +82808,7 @@ Are you sure you want to enable it?]])
 						end
 					end
 
-					local folder = controls.farming.AddFolder("Sprout Scout", true)
+					local folder = (controls.hop or controls.farming).AddFolder("Sprout Scout", true)
 					sc.dropdown = folder.AddDropdown("Vai trò Sprout", { names.Off, names.Scout, names.Main }, nil, function(value)
 						local role = back[value] or "Off"
 						if role ~= ss.role then state.kitcetSproutSetRole(role) end
