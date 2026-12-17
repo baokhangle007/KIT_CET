@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b4" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b5" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -3409,10 +3409,50 @@ end))
 	ImageLabel3.Rotation = 180
 	ImageLabel3.Size = UDim2.new(0, 20, 0, 20)
 	ImageLabel3.Parent = TextButton2
+	if _G.KitcetModernUI then -- KIT_CET: tiêu đề mục trong suốt, chữ to rõ
+		TextButton2.BackgroundTransparency = 1
+		TextButton2.TextSize = 14
+		TextButton2.TextColor3 = Color3.fromRGB(236, 238, 242)
+	end
+	uiParts.kcChevron = function(img)
+		if not (_G.KitcetModernUI and img and img:IsA("GuiObject")) or img:GetAttribute("KcChevron") then return end
+		img:SetAttribute("KcChevron", true)
+		img.ImageTransparency = 1
+		local chev = Instance.new("TextLabel")
+		chev.Name = "KcChevron"
+		chev.BackgroundTransparency = 1
+		chev.Font = Enum.Font.GothamMedium
+		chev.Text = "›"
+		chev.TextSize = 20
+		chev.TextColor3 = Color3.fromRGB(200, 204, 212)
+		chev.AnchorPoint = img.AnchorPoint
+		chev.Position = img.Position
+		chev.Size = img.Size
+		chev.ZIndex = img.ZIndex
+		chev.Parent = img.Parent
+		local function sync()
+			local r = img.Rotation % 360
+			local open = math.abs(r - 90) < 45
+			chev.Rotation = open and 90 or 0
+			chev.Visible = img.Visible
+		end
+		sync()
+		img:GetPropertyChangedSignal("Rotation"):Connect(sync)
+		img:GetPropertyChangedSignal("Visible"):Connect(sync)
+	end
 	local Frame5 = Instance.new("Frame")
 	Frame5.Name = "Box"
 	Frame5.BackgroundTransparency = _G.KitcetModernUI and 0 or 1
 	Frame5.BackgroundColor3 = Color3.fromRGB(32, 34, 40)
+	if _G.KitcetModernUI then
+		local cardStroke = Instance.new("UIStroke")
+		cardStroke.Name = "KcStroke"
+		cardStroke.Color = Color3.fromRGB(255, 255, 255)
+		cardStroke.Transparency = 0.92
+		cardStroke.Thickness = 1
+		cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		cardStroke.Parent = Frame5
+	end
 	Frame5.BorderSizePixel = 0
 	Frame5.ClipsDescendants = true
 	Frame5.Position = UDim2.new(0, 0, 0, 21)
@@ -3670,6 +3710,11 @@ end))
 		TextLabel3.Position = UDim2.new(0.5, 0, 0.5, -10)
 		TextLabel3.Size = UDim2.new(0, 0, 0, 20)
 		TextLabel3.Parent = Frame8
+		if _G.KitcetModernUI then
+			TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
+			TextLabel3.Position = UDim2.new(0, 10, 0.5, -10)
+			TextLabel3.Size = UDim2.new(1, -60, 0, 20)
+		end
 		local TextLabel4 = Instance.new("TextLabel")
 		TextLabel4.Name = "Value"
 		TextLabel4.BackgroundTransparency = 1
@@ -4106,13 +4151,14 @@ end))
 	end
 
 	local UICorner5 = Instance.new("UICorner")
-	UICorner5.CornerRadius = UDim.new(0, 5)
+	UICorner5.CornerRadius = UDim.new(0, _G.KitcetModernUI and 12 or 5)
 	UICorner5.Parent = ImageLabel
 
 	do
 		local clone = uiParts.bar:Clone()
 		local indicator = clone.Indicator
 		clone.Title.Text = "Kit_Ket"
+		if uiParts.kcChevron then pcall(uiParts.kcChevron, clone:FindFirstChild("Indicator")) end
 		clone.Parent = ImageLabel
 
 		local windowExpanded = true
@@ -4473,6 +4519,7 @@ end))
 			local openDropdownBoxes = {}
 			local v79 = nil
 			local clone4 = uiParts.folder:Clone()
+			if uiParts.kcChevron then pcall(uiParts.kcChevron, clone4.TextButton.Indicator) end
 			local textButton = clone4.TextButton
 			local box = clone4.Box
 
@@ -5278,9 +5325,10 @@ end))
 				local title2 = clone5.Title
 				title2.Text = left and "   " .. ui.Tr(rawTitle) or ui.Tr(rawTitle)
 
+				if _G.KitcetModernUI then title2.Text = ui.Tr(rawTitle) end
 				if left then
 					title2.TextXAlignment = Enum.TextXAlignment.Left
-					title2.Position = UDim2.new(0, 0, 0.5, -10)
+					title2.Position = UDim2.new(0, _G.KitcetModernUI and 10 or 0, 0.5, -10)
 				end
 
 				local function v90(v91)
