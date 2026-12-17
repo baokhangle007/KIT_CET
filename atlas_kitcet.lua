@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b56" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b57" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -7521,6 +7521,12 @@ end))
 	randomFieldPosition = function(constraints, widen, v71)
 		local x = vector.X
 		local z = vector.Z
+		-- KIT_CET: không chọn điểm sát mép field (mặc định cách mép 8 stud, chỉnh ở Farming > "Cách mép field")
+		local kcMargin = math.clamp(tonumber(cfg.autofarm and cfg.autofarm.edgemargin) or 8, 0, 30)
+		if kcMargin > 0 then
+			x = math.max(4, math.floor(x - kcMargin * 2))
+			z = math.max(4, math.floor(z - kcMargin * 2))
+		end
 
 		if not constraints.avoid and not constraints.range then
 			local y = position.Y
@@ -7528,7 +7534,7 @@ end))
 			return Vector3.new(position.X + math.random(-x / 2, x / 2), y, z2 + math.random(-z / 2, z / 2))
 		end
 
-		if widen then
+		if widen and kcMargin <= 0 then -- KIT_CET: đang giữ cách mép thì không nới ra ngoài field
 			x += 20
 			z += 20
 		end
@@ -75807,6 +75813,8 @@ do
 				field3Dropdown.SetVisible(false)
 				controls["Field 3"] = field3Dropdown
 				local fieldIntervalSlider = Farming.AddSlider("Field Interval (minutes)", nil, 1, 60, "autofarm", "fieldinterval", { Left = true })
+				if cfg.autofarm.edgemargin == nil then cfg.autofarm.edgemargin = 8 end -- KIT_CET
+				Farming.AddSlider("Cách mép field (stud)", nil, 0, 30, "autofarm", "edgemargin", { Left = true, Tooltip = "Nhân vật không chạy ra sát mép field.\n0 = như Atlas gốc (đi cả ra mép)." })
 				controls["Field Interval"] = fieldIntervalSlider
 				fieldIntervalSlider.SetVisible(false)
 
