@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b28" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b29" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -80632,7 +80632,7 @@ Are you sure you want to enable it?]])
 					if not superLag.on then return end
 					local fps = math.clamp(tonumber(cfg.antilag.superfps) or 30, 5, 240)
 					if superLag.focused then
-						if setfpscap then pcall(setfpscap, fps) end
+						if setfpscap then pcall(setfpscap, cfg.antilag.unlockfps and 0 or fps) end
 						pcall(function() RunService:Set3dRenderingEnabled(not cfg.antilag.norender) end)
 					else
 						-- Cửa sổ Roblox không được chọn: tắt render + hạ FPS để gần như không tốn tài nguyên
@@ -80762,7 +80762,7 @@ Are you sure you want to enable it?]])
 						superLag.vol[sound] = nil
 						pcall(function() sound.Volume = volume end)
 					end
-					if setfpscap then pcall(setfpscap, superLag.oldfps or 60) end
+					if setfpscap then pcall(setfpscap, cfg.antilag.unlockfps and 0 or (superLag.oldfps or 60)) end
 					pcall(function() RunService:Set3dRenderingEnabled(not cfg.antilag.norender) end)
 					ui.Notify("Đồ họa thấp", "Đã tắt. Những thứ đã xoá sẽ quay lại khi rejoin.")
 				end
@@ -80775,6 +80775,26 @@ Are you sure you want to enable it?]])
 					end
 				end, "antilag", "super", { Tooltip = "Bật tất cả Anti Lag + xoá hiệu ứng, bóng, texture, bảng chữ 3D,\nẩn vật ở xa + tổ người khác, hạ FPS.\nVẫn thấy game; chỉ tắt hình khi bạn rời cửa sổ Roblox.\nKhông đụng token, tổ mình nên farm vẫn chạy." })
 
+				-- KIT_CET: mở khoá FPS (bỏ giới hạn 60 của Roblox)
+				if cfg.antilag.unlockfps == nil then cfg.antilag.unlockfps = false end
+				local function applyUnlock()
+					if not setfpscap then return end
+					if cfg.antilag.unlockfps then
+						if not (superLag.on and not superLag.focused) then pcall(setfpscap, 0) end
+					elseif not superLag.on then
+						pcall(setfpscap, 60)
+					else
+						superLagApplyFocus()
+					end
+				end
+				antiLagFolder.AddSwitch("Mở khoá FPS", function(v)
+					if v and not setfpscap then
+						ui.Notify("Mở khoá FPS", "Executor không có setfpscap nên không mở khoá được.")
+						return
+					end
+					applyUnlock()
+				end, "antilag", "unlockfps", { Tooltip = "Bỏ giới hạn 60 FPS của Roblox, chạy hết sức màn hình/máy.\nKhi bật, \"Giới hạn FPS\" bên dưới không còn tác dụng (trừ lúc rời cửa sổ Roblox vẫn hạ FPS để đỡ tốn máy).\nTắt để quay về 60 FPS." })
+				task.delay(3, function() pcall(applyUnlock) end)
 				controls["Super Lag FPS"] = antiLagFolder.AddSlider("Giới hạn FPS", function()
 					superLagApplyFocus()
 				end, 10, 60, "antilag", "superfps", { Left = true })
