@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b30" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b31" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -46030,15 +46030,15 @@ do
 			Url = cfg.webhook.url,
 			Headers = { ["Content-Type"] = "application/json" },
 			Body = HttpService:JSONEncode({
-				username = "Atlas BSS",
-				avatar_url = getUrl("icon.png"),
+				username = "Kit_Ket",
+				avatar_url = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png",
 				embeds = {
 					{
+						title = title,
 						description = message,
-						author = {
-							name = title .. (showExecutor and identifyexecutor and " - " .. identifyexecutor() or ""),
-							icon_url = getUrl("icon.png"),
-						},
+						color = 0x5B8CFF,
+						timestamp = DateTime.now():ToIsoDate(),
+						footer = { text = "Kit_Ket " .. tostring(_G.KitcetVersion or "") .. ((showExecutor and identifyexecutor) and (" • " .. tostring(identifyexecutor())) or "") },
 					},
 				},
 			}),
@@ -46114,33 +46114,28 @@ do
 		local identifyexecutor_ = identifyexecutor and identifyexecutor()
 		local honeyImage = nil
 
-		if not (not identifyexecutor_ or not string.find(identifyexecutor_, "Delta") and not string.find(identifyexecutor_, "VegaX") and not string.find(identifyexecutor_, "Codex") and not string.find(identifyexecutor_, "Volt") and not string.find(identifyexecutor_, "Velocity") and not string.find(identifyexecutor_, "Swift")) then
-			honeyImage = httprequest({
-				Method = "POST",
-				Url = getUrl("honey", true),
-				Headers = { ["Content-Type"] = "application/json" },
-				Body = HttpService:JSONEncode(statsPayload),
-			}, "Failed to get honey image:")
-		end
+		-- KIT_CET: không gửi số liệu qua máy chủ Atlas nữa, gửi thẳng về webhook của bạn
 
-		local message = { username = "Atlas BSS", avatar_url = getUrl("icon.png"), webhook = cfg.webhook.url }
+		local message = { username = "Kit_Ket", avatar_url = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png", webhook = cfg.webhook.url }
 		local embeds = {}
 		local embed = {}
 		local fields = {}
-		local fieldHoneyPerHour = { name = "Honey Per Hour:", value = formatNumber(number3), inline = true }
-		local fieldSessionHoney = { name = "Session Honey:", value = formatNumber(number2), inline = true }
-		local fieldUptime = { name = "Uptime:", value = formatTime(uptime), inline = true }
-		fields[1] = fieldHoneyPerHour
-		fields[2] = fieldSessionHoney
-		fields[3] = fieldUptime
+		local capacity = math.max(1, statsPayload.backpack)
+		local bagPct = math.floor(statsPayload.pollen / capacity * 100 + 0.5)
+		local players = #game:GetService("Players"):GetPlayers()
+		fields[1] = { name = "🍯 Mật / giờ", value = "**" .. formatNumber(number3) .. "**", inline = true }
+		fields[2] = { name = "📈 Mật phiên này", value = formatNumber(number2), inline = true }
+		fields[3] = { name = "⏱️ Thời gian chạy", value = formatTime(uptime), inline = true }
+		fields[4] = { name = "💰 Tổng mật", value = formatNumber(statsPayload.honey), inline = true }
+		fields[5] = { name = "🎒 Balo", value = formatNumber(statsPayload.pollen) .. " / " .. formatNumber(capacity) .. " (" .. bagPct .. "%)", inline = true }
+		fields[6] = { name = "👥 Server", value = players .. " người", inline = true }
 		embed.fields = fields
-
-		embed.author = {
-			name = (isTest and "Webhook Test" or "Honey Update") .. (identifyexecutor_ and " - " .. identifyexecutor_ or ""),
-			icon_url = getUrl("icon.png"),
-		}
-
-		embed.image = { url = "attachment://image.png" }
+		embed.title = (isTest and "🧪 Thử webhook" or "🐝 Báo cáo farm") .. " • " .. localPlayer.Name
+		embed.description = (state.stop and "■ Đã dừng" or (cfg.autofarm.enabled and "● Đang farm" or "● Đang nghỉ")) .. (statsPayload.honeypersec ~= "" and ("  •  " .. tostring(statsPayload.honeypersec)) or "")
+		embed.color = state.stop and 0xE05561 or (cfg.autofarm.enabled and 0x3FC07A or 0x5B8CFF)
+		embed.thumbnail = { url = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png" }
+		embed.timestamp = DateTime.now():ToIsoDate()
+		embed.footer = { text = "Kit_Ket " .. tostring(_G.KitcetVersion or "") .. (identifyexecutor_ and (" • " .. identifyexecutor_) or "") }
 		embeds[1] = embed
 		message.embeds = embeds
 		local fields2 = message.embeds[1].fields
@@ -46163,7 +46158,7 @@ do
 			end)
 
 			if #nectarLines > 0 then
-				table.insert(fields2, { name = "Nectars:", value = table.concat(nectarLines, "\n"), inline = true })
+				table.insert(fields2, { name = "🌸 Nectar", value = table.concat(nectarLines, "\n"), inline = true })
 			end
 		end
 
@@ -46199,7 +46194,7 @@ do
 			end)
 
 			if #planterLines > 0 then
-				table.insert(fields2, { name = "Planters:", value = table.concat(planterLines, "\n"), inline = true })
+				table.insert(fields2, { name = "🪴 Planter", value = table.concat(planterLines, "\n"), inline = true })
 			end
 		end
 
@@ -46215,8 +46210,8 @@ do
 			end)
 
 			table.insert(fields2, {
-				name = "Balloon:",
-				value = "Pollen: " .. (number and formatNumber(number) or "0") .. "\nBlessing: " .. (buffs.Balloon and buffs.Balloon.Text.Text or "x0"),
+				name = "🎈 Bong bóng",
+				value = "Phấn: " .. (number and formatNumber(number) or "0") .. "\nBlessing: " .. (buffs.Balloon and buffs.Balloon.Text.Text or "x0"),
 				inline = true,
 			})
 		end
@@ -46232,7 +46227,7 @@ do
 			end)
 
 			if #driveLines > 0 then
-				table.insert(fields2, { name = "Drives:", value = table.concat(driveLines, "\n"), inline = true })
+				table.insert(fields2, { name = "💾 Drive", value = table.concat(driveLines, "\n"), inline = true })
 			end
 		end
 
@@ -46256,7 +46251,7 @@ do
 			end)
 
 			if not (not ok or not result) then
-				table.insert(fields2, { name = "Stump Snail:", value = result, inline = true })
+				table.insert(fields2, { name = "🐌 Ốc sên", value = result, inline = true })
 			end
 		end
 
@@ -46280,14 +46275,14 @@ do
 
 			if #shopLines > 0 then
 				table.insert(fields2, {
-					name = "Dapper Shop:",
-					value = nextUpdate and "Resets in <t:" .. nextUpdate .. ":R>\n" .. table.concat(shopLines, "\n") or table.concat(shopLines, "\n"),
+					name = "🛍️ Shop Dapper",
+					value = nextUpdate and "Đổi hàng <t:" .. nextUpdate .. ":R>\n" .. table.concat(shopLines, "\n") or table.concat(shopLines, "\n"),
 					inline = true,
 				})
 			end
 		end
 
-		if #fields2 == 5 or #fields2 == 8 then
+		if #fields2 % 3 == 2 then
 			table.insert(fields2, { name = utf8.char(8203), value = utf8.char(8203), inline = true })
 		end
 
@@ -46297,7 +46292,7 @@ do
 
 				if not itemsText or not (#itemsText > 1000) then
 					if itemsText then
-						table.insert(fields2, { name = "Items:", value = "```" .. itemsText .. "```", inline = false })
+						table.insert(fields2, { name = "📦 Vật phẩm", value = "```" .. itemsText .. "```", inline = false })
 					end
 				else
 					discord.Split(message, extraEmbeds, itemsText, "Items")
@@ -46312,15 +46307,11 @@ do
 
 		local ok, result = pcall(function()
 			if not honeyImage then
-				for k, payloadValue in pairs(statsPayload) do
-					message[k] = payloadValue
-				end
-
 				response = http_request({
 					Method = "POST",
-					Url = getUrl("honey/message", true),
+					Url = cfg.webhook.url,
 					Headers = { ["Content-Type"] = "application/json" },
-					Body = HttpService:JSONEncode(message),
+					Body = HttpService:JSONEncode({ username = message.username, avatar_url = message.avatar_url, embeds = message.embeds }),
 				})
 			else
 				local bodyTail = "\n" .. [[--boundary
