@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b44" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b45" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -1554,6 +1554,13 @@ function configStore:Import(value)
 	self:OverlayCustom(result)
 	result.webhook=result.webhook or {}
 	for _,key in ipairs({"url","graphurl","key","disconnectid"}) do result.webhook[key]=cfg.webhook[key] end
+	-- KIT_CET: Auto Playbook tự bật gần như mọi công tắc (farm, quest, đánh boss, giảm lag, planter...),
+	-- nên config nhập vào luôn để nó TẮT; muốn dùng thì tự bật lại ở tab Progression
+	self.importedPlaybookOff=false
+	if type(result.progression)=="table" and result.progression.autoplaybook then
+		result.progression.autoplaybook=false
+		self.importedPlaybookOff=true
+	end
 	return result
 end
 configStore.customKeys={
@@ -79281,6 +79288,9 @@ more accurate dodging]],
 						add(baseName)
 						configStore:Write("atlas/" .. fileName,result)
 						ui.Notify("Config", "Imported config as " .. string.gsub(fileName, ".json", ""))
+						if configStore.importedPlaybookOff then
+							ui.Notify("Config", "Đã tắt Auto Playbook trong config vừa nhập (nó tự bật hết mọi thứ).\nMuốn dùng thì bật lại ở tab Progression.")
+						end
 					end
 				end, nil, nil, { Clear = true, Size = 200 })
 
