@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b53" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b54" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -58171,6 +58171,7 @@ end
 		end
 
 		doAntChallenge = function()
+			if (state.bees or 0) < 20 then return end
 			local antChallenge = workspace.Toys["Ant Challenge"]
 			-- KIT_CET: báo lý do không vào được Ant Challenge (lên màn hình + F9), tối đa 1 lần/20 giây
 			local function antWhy(msg)
@@ -64551,11 +64552,12 @@ do
 								questData.data = nil
 								skipDialog(dialog, true)
 								task.wait(0.5)
-
+								if imageLabel.ImageTransparency ~= 0 or v134 >= 3 then exitTo = 1 end
 							end
 						end
 
-						break
+						if exitTo == 1 then break end
+						task.wait(0.5)
 					end
 				end
 
@@ -66936,14 +66938,12 @@ do
 								end
 							end
 
-							if not (not not (state.bees >= 5) and (v134.Type == "Rage" or string.find(v134.Description, "Ladybug")) and not mobCooldown(monsterSpawners["Ladybug Bush 2"])) then
-
+							if state.bees >= 5 and (v134.Type == "Rage" or string.find(v134.Description, "Ladybug")) and not mobCooldown(monsterSpawners["Ladybug Bush 2"]) then
+								questData:Status(v134.Type == "Mob" and "Auto Quest: Defeating Ladybug" or "Auto Quest: Collecting rage tokens from Ladybug", "(" .. v134.Title .. ")")
+								if v131("Ladybug Bush 2", "Ladybug Bush 3") then
+									return
+								end
 							end
-							questData:Status(v134.Type == "Mob" and "Auto Quest: Defeating Ladybug" or "Auto Quest: Collecting rage tokens from Ladybug", "(" .. v134.Title .. ")")
-							if not v131("Ladybug Bush 2", "Ladybug Bush 3") then
-
-							end
-							return
 						end
 
 						if v134.Type == "Feed" then
