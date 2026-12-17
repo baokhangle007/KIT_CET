@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b2" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b3" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -4594,8 +4594,10 @@ end))
 					ImageButton2.Size = UDim2.new(0, 15, 0, 15)
 					ImageButton2.Parent = clone5
 					if switch:FindFirstChild("KcPill") then
-						switch.KcPill.Position = UDim2.new(1, -56, 0.5, -9)
+						-- KIT_CET: nút gạt luôn thẳng hàng, biểu tượng (i) nằm bên trái nút gạt
+						ImageButton2.Position = UDim2.new(1, -58, 0, 2.5)
 						ImageButton2.ZIndex = 3
+						if switch:FindFirstChild("Title") then switch.Title.Size = UDim2.new(1, -82, 1, 0) end
 					end
 
 					ImageButton2.MouseButton1Click:Connect(function()
