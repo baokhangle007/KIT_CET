@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b19" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b20" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -109,8 +109,29 @@ local VirtualUser = getService("VirtualUser")
 local RunService = getService("RunService")
 local Lighting = getService("Lighting")
 
-while not localPlayer.PlayerGui:FindFirstChild("LoadingScreenGui") or localPlayer.PlayerGui.LoadingScreenGui.LoadingMessage.Visible do
-	RunService.Heartbeat:Wait()
+-- KIT_CET: game kẹt ở màn hình "Loading..." quá lâu (hay gặp sau khi nhảy server) thì tự vào server khác
+do
+	local loadStart = os.clock()
+	local rejoinTried = false
+	while true do
+		local ok, loaded = pcall(function()
+			local screen = localPlayer.PlayerGui:FindFirstChild("LoadingScreenGui")
+			return screen ~= nil and not screen.LoadingMessage.Visible
+		end)
+		if ok and loaded then break end
+		if not rejoinTried and os.clock() - loadStart > 120 then
+			rejoinTried = true
+			warn("[KIT_CET] Kẹt màn hình Loading quá 2 phút, vào server khác")
+			pcall(function() if _G.KitcetQueueSelf then _G.KitcetQueueSelf() end end)
+			pcall(function() TeleportService:Teleport(game.PlaceId, localPlayer) end)
+		end
+		if rejoinTried and os.clock() - loadStart > 240 then
+			-- vẫn kẹt sau khi thử nhảy: thử lại lần nữa
+			rejoinTried = false
+			loadStart = os.clock() - 100
+		end
+		RunService.Heartbeat:Wait()
+	end
 end
 
 local userIdFlags = {
