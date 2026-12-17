@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b5" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b6" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -3411,8 +3411,8 @@ end))
 	ImageLabel3.Parent = TextButton2
 	if _G.KitcetModernUI then -- KIT_CET: tiêu đề mục trong suốt, chữ to rõ
 		TextButton2.BackgroundTransparency = 1
-		TextButton2.TextSize = 14
-		TextButton2.TextColor3 = Color3.fromRGB(236, 238, 242)
+		TextButton2.TextSize = 12
+		TextButton2.TextColor3 = Color3.fromRGB(150, 160, 182)
 	end
 	uiParts.kcChevron = function(img)
 		if not (_G.KitcetModernUI and img and img:IsA("GuiObject")) or img:GetAttribute("KcChevron") then return end
@@ -3442,16 +3442,15 @@ end))
 	end
 	local Frame5 = Instance.new("Frame")
 	Frame5.Name = "Box"
-	Frame5.BackgroundTransparency = _G.KitcetModernUI and 0 or 1
-	Frame5.BackgroundColor3 = Color3.fromRGB(32, 34, 40)
-	if _G.KitcetModernUI then
-		local cardStroke = Instance.new("UIStroke")
-		cardStroke.Name = "KcStroke"
-		cardStroke.Color = Color3.fromRGB(255, 255, 255)
-		cardStroke.Transparency = 0.92
-		cardStroke.Thickness = 1
-		cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		cardStroke.Parent = Frame5
+	Frame5.BackgroundTransparency = 1
+	uiParts.kcTile = function(frame, height)
+		if not _G.KitcetModernUI or not frame then return end
+		frame.Size = UDim2.new(1, -10, 0, height)
+		frame.BackgroundTransparency = 0
+		frame.BackgroundColor3 = Color3.fromRGB(22, 29, 44)
+		local corner = frame:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = frame
 	end
 	Frame5.BorderSizePixel = 0
 	Frame5.ClipsDescendants = true
@@ -4627,6 +4626,10 @@ end))
 				if switch:FindFirstChild("KcPill") then
 					switch:GetPropertyChangedSignal("Text"):Connect(function() uiParts.kcSwitchStyle(switch) end)
 					task.defer(uiParts.kcSwitchStyle, switch)
+					uiParts.kcTile(clone5, 30)
+					title2.Position = UDim2.new(0, 12, 0, 0)
+					title2.Size = UDim2.new(1, -74, 1, 0)
+					switch.KcPill.Position = UDim2.new(1, -46, 0.5, -9)
 				end
 				title2.Text = ui.Tr(rawTitle)
 				clone5.Parent = box
@@ -4643,9 +4646,9 @@ end))
 					ImageButton2.Parent = clone5
 					if switch:FindFirstChild("KcPill") then
 						-- KIT_CET: nút gạt luôn thẳng hàng, biểu tượng (i) nằm bên trái nút gạt
-						ImageButton2.Position = UDim2.new(1, -58, 0, 2.5)
+						ImageButton2.Position = UDim2.new(1, -70, 0.5, -7.5)
 						ImageButton2.ZIndex = 3
-						if switch:FindFirstChild("Title") then switch.Title.Size = UDim2.new(1, -82, 1, 0) end
+						if switch:FindFirstChild("Title") then switch.Title.Size = UDim2.new(1, -96, 1, 0) end
 					end
 
 					ImageButton2.MouseButton1Click:Connect(function()
@@ -4770,6 +4773,11 @@ end))
 				if not (not options or not options.Size) then
 					clone5.Size = UDim2.new(0, options.Size, 0, 20)
 				end
+				if _G.KitcetModernUI then
+					uiParts.kcTile(clone5, 30)
+					textBox.Position = UDim2.new(0, 12, 0, 0)
+					textBox.Size = UDim2.new(1, -24, 1, 0)
+				end
 
 				textBox.PlaceholderText = ui.Tr(placeholderText)
 				table.insert(i18nRefreshers, function()
@@ -4835,6 +4843,15 @@ end))
 				local textButton2 = clone5.TextButton
 				local indicator = textButton2.Indicator
 				textButton2.Text = "   " .. ui.Tr(rawTitle)
+				if _G.KitcetModernUI then
+					clone5.Size = UDim2.new(1, -10, 0, 30)
+					textButton2.Size = UDim2.new(1, 0, 0, 30)
+					textButton2.BackgroundColor3 = Color3.fromRGB(22, 29, 44)
+					if textButton2:FindFirstChild("UICorner") then textButton2.UICorner.CornerRadius = UDim.new(0, 10) end
+					indicator.Position = UDim2.new(1, -28, 0.5, -7.5)
+					box2.Position = UDim2.new(0, 0, 0, 34)
+					box2.Size = UDim2.new(1, 0, 1, -30)
+				end
 				clone5.Parent = box
 				local blacklist = options and options.Blacklist
 				local multiple = options and options.Multiple
@@ -4985,7 +5002,7 @@ end))
 
 							isOpen = false
 							objects.CanvasSize = UDim2.new()
-							TweenService:Create(clone5, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = _G.KitcetModernUI and UDim2.new(1, -20, 0, 20) or UDim2.new(0, options and options.Width or 200, 0, 20) }):Play()
+							TweenService:Create(clone5, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = _G.KitcetModernUI and UDim2.new(1, -10, 0, 30) or UDim2.new(0, options and options.Width or 200, 0, 20) }):Play()
 							TweenService:Create(indicator, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Rotation = isOpen and 90 or -90 }):Play()
 
 							if not isOpen then
@@ -4996,7 +5013,7 @@ end))
 								openDropdownBoxes[objects] = true
 							end
 
-							box2.Size = UDim2.new(1, 0, 1, isOpen and -25 or -20)
+							box2.Size = _G.KitcetModernUI and UDim2.new(1, 0, 1, isOpen and -35 or -30) or UDim2.new(1, 0, 1, isOpen and -25 or -20)
 							local totalHeight = 0
 
 							for k in pairs(openDropdownBoxes) do
@@ -5117,7 +5134,7 @@ end))
 							end
 						end
 
-						TweenService:Create(clone5, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = _G.KitcetModernUI and UDim2.new(1, -20, 0, contentHeight + 20) or UDim2.new(0, options and options.Width or 200, 0, contentHeight + 20) }):Play()
+						TweenService:Create(clone5, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = _G.KitcetModernUI and UDim2.new(1, -10, 0, contentHeight + 30) or UDim2.new(0, options and options.Width or 200, 0, contentHeight + 20) }):Play()
 						TweenService:Create(indicator, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Rotation = isOpen and 90 or -90 }):Play()
 
 						if not isOpen then
@@ -5140,7 +5157,7 @@ end))
 							totalHeight += itemHeight
 						end
 
-						box2.Size = UDim2.new(1, 0, 1, isOpen and -25 or -20)
+						box2.Size = _G.KitcetModernUI and UDim2.new(1, 0, 1, isOpen and -35 or -30) or UDim2.new(1, 0, 1, isOpen and -25 or -20)
 						TweenService:Create(clone4, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = UDim2.new(1, 0, 0, v79 + totalHeight) }):Play()
 					end
 				end
@@ -5330,10 +5347,47 @@ end))
 					title2.TextXAlignment = Enum.TextXAlignment.Left
 					title2.Position = UDim2.new(0, _G.KitcetModernUI and 10 or 0, 0.5, -10)
 				end
+				local kcTrackPad = 0
+				if _G.KitcetModernUI then
+					kcTrackPad = 12
+					uiParts.kcTile(clone5, 42)
+					title2.TextXAlignment = Enum.TextXAlignment.Left
+					title2.Position = UDim2.new(0, 12, 0, 5)
+					title2.Size = UDim2.new(1, -80, 0, 18)
+					value.Position = UDim2.new(1, -57, 0, 5)
+					value.Size = UDim2.new(0, 45, 0, 18)
+					value.TextXAlignment = Enum.TextXAlignment.Right
+					local track = Instance.new("Frame")
+					track.Name = "KcTrack"
+					track.BackgroundColor3 = Color3.fromRGB(42, 50, 71)
+					track.BorderSizePixel = 0
+					track.Position = UDim2.new(0, 12, 1, -12)
+					track.Size = UDim2.new(1, -24, 0, 4)
+					track:SetAttribute("AtlasPreserveBeeColors", true)
+					track.Parent = clone5
+					local trackCorner = Instance.new("UICorner")
+					trackCorner.CornerRadius = UDim.new(1, 0)
+					trackCorner.Parent = track
+					indicator.Position = UDim2.new(0, 12, 1, -12)
+					indicator.Size = UDim2.new(0, indicator.Size.X.Offset, 0, 4)
+					indicator.ZIndex = 2
+					indicator.BackgroundTransparency = 0
+					if indicator:FindFirstChildOfClass("UICorner") then indicator:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0) end
+					indicator:GetPropertyChangedSignal("Size"):Connect(function()
+						if indicator.Size.Y.Offset ~= 4 then indicator.Size = UDim2.new(0, indicator.Size.X.Offset, 0, 4) end
+					end)
+					clone5:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+						local cur = tonumber(lastValue)
+						if cur and maxValue > minValue then
+							indicator.Size = UDim2.new(0, (math.clamp(cur, minValue, maxValue) - minValue) / (maxValue - minValue) * math.max(0, clone5.AbsoluteSize.X - 24), 0, 4)
+						end
+					end)
+				end
 
 				local function v90(v91)
-					local v92 = math.clamp(v91.Position.X - clone5.AbsolutePosition.X, 0, clone5.AbsoluteSize.X)
-					local v93 = minValue + v92 / clone5.AbsoluteSize.X * (maxValue - minValue)
+					local trackW = math.max(1, clone5.AbsoluteSize.X - kcTrackPad * 2)
+					local v92 = math.clamp(v91.Position.X - clone5.AbsolutePosition.X - kcTrackPad, 0, trackW)
+					local v93 = minValue + v92 / trackW * (maxValue - minValue)
 					TweenService:Create(indicator, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = UDim2.new(0, v92, 0, 20) }):Play()
 					local text = decimal and math.round(v93 * 10) / 10 or math.floor(v93)
 					value.Text = text
@@ -5358,7 +5412,7 @@ end))
 				sliderApi.Set = function(newValue)
 					local maxWidth = isDesktop and twoColumn and ImageLabel.AbsoluteSize.X * 0.5 - 47 - 5 - 10 - 15
 					maxWidth = maxWidth or ImageLabel.AbsoluteSize.X - 95 - 5 - 10 - 15
-					if _G.KitcetModernUI and clone5.AbsoluteSize.X > 0 then maxWidth = clone5.AbsoluteSize.X end
+					if _G.KitcetModernUI and clone5.AbsoluteSize.X > 0 then maxWidth = clone5.AbsoluteSize.X - 24 end
 					local clampedValue = math.clamp(tonumber(newValue) or 0, minValue, maxValue)
 					TweenService:Create(indicator, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = UDim2.new(0, (clampedValue - minValue) / (maxValue - minValue) * maxWidth, 0, 20) }):Play()
 					local text = decimal and math.round(clampedValue * 10) / 10 or math.floor(clampedValue)
@@ -5634,7 +5688,7 @@ end))
 						if child.ClassName ~= "UIListLayout" then
 							if child.ClassName ~= "UICorner" then
 								if child:IsA("GuiObject") and child.Visible then
-									measuredHeight += child.Size.Y.Offset + 4
+									measuredHeight += child.Size.Y.Offset + (_G.KitcetModernUI and 6 or 4)
 								end
 							end
 						end
@@ -5646,7 +5700,7 @@ end))
 				end
 
 				clone4.Frame.Visible = visible2
-				box.BackgroundTransparency = visible2 and 0.96 or 1
+				box.BackgroundTransparency = (visible2 and not _G.KitcetModernUI) and 0.96 or 1
 				box.ClipsDescendants = not visible2
 				v76 = visible2
 				TweenService:Create(clone4, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = visible2 and UDim2.new(1, 0, 0, measuredHeight) or UDim2.new(1, 0, 0, 23) }):Play()
@@ -5667,7 +5721,7 @@ end))
 								if child.ClassName ~= "UICorner" then
 									if child:IsA("GuiObject") and child.Visible then
 										if child.Name ~= "Dropdown" then
-											measuredHeight += child.Size.Y.Offset + 4
+											measuredHeight += child.Size.Y.Offset + (_G.KitcetModernUI and 6 or 4)
 										else
 											measuredHeight += 24
 										end
@@ -54949,7 +55003,7 @@ local qolIcons = {
 						object.BackgroundColor3=Color3.fromHSV(hue,ksat*0.3,value*brightness)
 					else
 						-- nền: xám đen trung tính, hơi ấm (dễ đọc chữ hơn nền nâu)
-						object.BackgroundColor3=Color3.fromHSV(hue,ksat*0.14,math.clamp(value*0.95+0.02,0,1)*brightness)
+						object.BackgroundColor3=Color3.fromHSV(hue,ksat*(_G.KitcetModernUI and 0.42 or 0.14),math.clamp(value*0.95+0.02,0,1)*brightness)
 					end
 				else
 					object.BackgroundColor3=Color3.fromHSV(hue,0.45,value*brightness)
@@ -79066,9 +79120,15 @@ end
 					if type(cfg.misc.kcbgimg) ~= "string" then cfg.misc.kcbgimg = "" end
 					if tonumber(cfg.misc.kcbgalpha) == nil then cfg.misc.kcbgalpha = 85 end
 					if cfg.rbc.kcpreset == nil then cfg.rbc.kcpreset = "Cam (KIT_CET)" end
+					if _G.KitcetModernUI and not cfg.rbc.kcnavyv1 then
+						cfg.rbc.kcnavyv1 = true
+						cfg.rbc.kchue, cfg.rbc.kcsat, cfg.rbc.kcpreset = 222, 65, "Xanh đen (mới)"
+						cfg.rbc.kitcettheme, cfg.rbc.rainbowui = true, false
+						task.defer(restyle)
+					end
 
 					local presets = {
-						{ "Cam (KIT_CET)", 30, 85 }, { "Vàng", 48, 85 }, { "Đỏ", 0, 80 }, { "Hồng", 330, 60 },
+						{ "Xanh đen (mới)", 222, 65 }, { "Cam (KIT_CET)", 30, 85 }, { "Vàng", 48, 85 }, { "Đỏ", 0, 80 }, { "Hồng", 330, 60 },
 						{ "Tím", 275, 65 }, { "Xanh dương", 215, 75 }, { "Xanh ngọc", 180, 70 }, { "Xanh lá", 130, 70 },
 						{ "Trắng xám", 0, 0 },
 					}
