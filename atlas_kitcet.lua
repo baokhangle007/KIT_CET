@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b63" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b64" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -60009,6 +60009,24 @@ end
 
 		bagPercent = function()
 			local bagFillPercent = localPlayer.CoreStats.Pollen.Value / localPlayer.CoreStats.Capacity.Value * 100
+			-- KIT_CET: quét thêm khung thông báo của game (2 giây/lần) phòng khi không bắt được lúc thông báo hiện ra
+			if not state.kcBagScanAt or os.clock() - state.kcBagScanAt > 2 then
+				state.kcBagScanAt = os.clock()
+				pcall(function()
+					local sg = localPlayer.PlayerGui:FindFirstChild("ScreenGui")
+					local alerts = sg and sg:FindFirstChild("Alerts")
+					if not alerts then return end
+					for _, obj in ipairs(alerts:GetDescendants()) do
+						if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and string.find(string.lower(obj.Text), "container full", 1, true) then
+							local t = obj:GetAttribute("KcSeen")
+							if not t then
+								obj:SetAttribute("KcSeen", os.clock())
+								state.kcBagFullAt = os.clock()
+							end
+						end
+					end
+				end)
+			end
 			if state.kcBagFullAt and os.clock() - state.kcBagFullAt < 8 then
 				if not state.kcBagFullLogged or os.clock() - state.kcBagFullLogged > 60 then
 					state.kcBagFullLogged = os.clock()
