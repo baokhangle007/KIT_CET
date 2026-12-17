@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g14" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g15" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -49625,8 +49625,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return bestPrecise.name, bestPrecise.v
 				end
 
-				if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) then -- KIT_CET: chỉ ăn smiley khi có đủ duped khác
-					for k, smileyEntry in pairs(tracked.dupedsmiley) do
+				if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+					for k, smileyEntry in pairs((opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) and tracked.dupedsmiley or {}) do -- KIT_CET: chỉ ăn smiley khi có đủ duped khác (duped Bear vẫn nhặt)
 						if type(k) == "number" then
 							k = smileyEntry
 						end
@@ -49680,7 +49680,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 
-				if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường
+				if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường (duped Bear nhặt riêng ở trên)
 					for k, dupedtoken in pairs(tracked.dupedtokens) do
 						if type(k) == "number" then
 							k = dupedtoken
@@ -51064,8 +51064,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							return bestPrecise.name, bestPrecise.v
 						end
 
-						if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) then -- KIT_CET: chỉ ăn smiley khi có đủ duped khác
-							for k, smileyEntry in pairs(tracked.dupedsmiley) do
+						if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+							for k, smileyEntry in pairs((opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) and tracked.dupedsmiley or {}) do -- KIT_CET: chỉ ăn smiley khi có đủ duped khác (duped Bear vẫn nhặt)
 								if type(k) == "number" then
 									k = smileyEntry
 								end
@@ -51119,7 +51119,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 						end
 
-						if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường
+						if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường (duped Bear nhặt riêng ở trên)
 							for k, dupedtoken in pairs(tracked.dupedtokens) do
 								if type(k) == "number" then
 									k = dupedtoken
@@ -52520,8 +52520,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				return bestPrecise.name, bestPrecise.v
 			end
 
-			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) then -- KIT_CET: chỉ ăn smiley khi có đủ duped khác
-				for k, smileyEntry in pairs(tracked.dupedsmiley) do
+			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+				for k, smileyEntry in pairs((opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) and tracked.dupedsmiley or {}) do -- KIT_CET: chỉ ăn smiley khi có đủ duped khác (duped Bear vẫn nhặt)
 					if type(k) == "number" then
 						k = smileyEntry
 					end
@@ -52571,7 +52571,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 			end
 
-			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường
+			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường (duped Bear nhặt riêng ở trên)
 				for k, dupedtoken in pairs(tracked.dupedtokens) do
 					if type(k) == "number" then
 						k = dupedtoken
@@ -75285,7 +75285,7 @@ do
 				farmFolder.AddSwitch("Require Boosts For Smiley", nil, "autofarm", "smileyreqboosts", { Tooltip = "Chỉ ăn smiley (duped smiley) khi đang có ĐỦ các buff chọn ở \"Configure Boosts\".\nChưa đủ thì farm bình thường, đủ buff mới quay lại ăn." })
 				if cfg.autofarm.kcsmileygate == nil then cfg.autofarm.kcsmileygate = true end
 				if cfg.autofarm.kcsmileymin == nil then cfg.autofarm.kcsmileymin = 3 end
-				farmFolder.AddSwitch("Chỉ ăn smiley khi có đủ duped khác", function(on) if on then pcall(watchDupedTokens, true) end end, "autofarm", "kcsmileygate", { Tooltip = "Bật: KHÔNG nhặt duped token thường, chỉ ăn smiley khi trong field đang có từ N duped token khác trở lên (N chỉnh ở thanh dưới).\nTắt: như cũ." })
+				farmFolder.AddSwitch("Chỉ ăn smiley khi có đủ duped khác", function(on) if on then pcall(watchDupedTokens, true) end end, "autofarm", "kcsmileygate", { Tooltip = "Bật: KHÔNG nhặt duped token thường (trừ duped Bear), chỉ ăn smiley khi trong field đang có từ N duped token khác trở lên (N chỉnh ở thanh dưới).\nTắt: như cũ." })
 				farmFolder.AddSlider("Số duped token khác tối thiểu", nil, 1, 10, "autofarm", "kcsmileymin", { Left = true })
 				farmFolder.AddDropdown("Configure Boosts", state.smiley and state.smiley.KcBoostNames or { "Inspire", "Bear Morph" }, nil, nil, "autofarm", "smileyboosts", { Multiple = true })
 
