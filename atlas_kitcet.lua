@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b43" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b44" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -1773,6 +1773,28 @@ end
 threads.CancelAll = function(manager)
 	for key in pairs(manager.list) do
         manager:Cancel(key)
+	end
+end
+
+-- KIT_CET: đã bấm Stop Everything thì script không được tự di chuyển nhân vật nữa (đứng chờ tới khi bật lại).
+-- Trừ các chế độ tự bật Stop để chạy riêng: Auto Moon/Star Amulet, Mutations, Royal Jelly, Gifted Basic, Hidden Item Route.
+threads.KcHold = function(label)
+	if not (state and state.stop) then return end
+	local function exclusiveRunning()
+		for _, name in ipairs({ "Auto Moon Amulet", "Auto Star Amulet", "Auto Mutations", "Auto Royal Jelly", "Auto Gifted Basic", "Hidden Item Route" }) do
+			local t = threads.list[name]
+			if t and coroutine.status(t) ~= "dead" then return true end
+		end
+		return false
+	end
+	if exclusiveRunning() then return end
+	local logged = false
+	while state and state.stop and not exclusiveRunning() do
+		if not logged then
+			logged = true
+			pcall(logger.log, "Stop Everything đang bật: chặn tự di chuyển" .. (label and (" tới " .. tostring(label)) or ""))
+		end
+		task.wait(0.5)
 	end
 end
 
@@ -9563,6 +9585,7 @@ local function findPath(from, to, useCannon, nodes, links)
 end
 
 local function walkTo(target, timeout, range)
+	threads.KcHold()
 	if getHumanoid().Health == 0 then
 		error("return", 0)
 	end
@@ -9692,6 +9715,7 @@ local convertHoney, nightMemoryMatch
 
 do
 	tweenTo = function(position2, gentle, skipCaveCheck)
+		threads.KcHold()
 		if getHumanoid().Health == 0 then
 			error("return", 0)
 		end
@@ -9764,6 +9788,7 @@ do
 	end
 
 	local function travelTo(to, stepLabel)
+		threads.KcHold(stepLabel)
 		if getHumanoid().Health == 0 then
 			error("return", 0)
 		end
@@ -9861,6 +9886,7 @@ do
 	end
 
 	goTo = function(target, label, gentleTween)
+		threads.KcHold(label)
  if state.dev then state.dev:Record("Travel",label or tostring(target)) end
  if state.rbcCombat then state.rbcCombat.farmingTick=nil end
 		if distanceTo(target) > 10 then
@@ -9891,6 +9917,7 @@ do
 	end
 
 	goToField = function()
+		threads.KcHold(currentFieldName)
 		if getFieldAt(getRootPart().Position) ~= currentField then
 			if not state.fasttween then
 				state.stopface = true
