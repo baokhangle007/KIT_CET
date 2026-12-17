@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b7" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b8" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -82243,6 +82243,16 @@ Are you sure you want to enable it?]])
 				do local function kitcetVicScoutInit()
 				-- ===== KIT_CET: Vic Scout - alt nhảy server dò Vicious, báo Discord, acc Main nhảy vào đánh =====
 					if type(cfg.vicscout) ~= "table" then cfg.vicscout = { role = "Off" } end
+					local vs = cfg.vicscout
+					if tonumber(vs.minlvl) == nil then vs.minlvl = 1 end
+					if tonumber(vs.maxlvl) == nil then vs.maxlvl = 12 end
+					if vs.onlygifted == nil then vs.onlygifted = false end
+					if tonumber(vs.altwait) == nil then vs.altwait = 300 end
+					if tonumber(vs.delay) == nil then vs.delay = 0 end
+					if type(vs.room) ~= "string" then vs.room = "" end
+					local function roomName()
+						return (string.gsub(tostring(cfg.vicscout.room or ""), "[^%w_%-]", ""))
+					end
 					local SCRIPT_URL = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua"
 					local scout = { label = nil, dropdown = nil, reported = {}, joining = false }
 					local names = { Off = "Tắt", Scout = "Scout (alt đi dò)", Main = "Main (vào đánh)" }
@@ -82276,6 +82286,12 @@ Are you sure you want to enable it?]])
 					end
 
 					local function hop()
+						local wait0 = math.clamp(tonumber(cfg.vicscout.delay) or 0, 0, 120)
+						if wait0 > 0 then
+							status("chờ " .. wait0 .. " giây rồi nhảy")
+							local t0 = os.clock()
+							while os.clock() - t0 < wait0 and cfg.vicscout.role == "Scout" do task.wait(0.5) end
+						end
 						local vh = state.viciousHop
 						local candidates = {}
 						local servers = nil
@@ -82325,18 +82341,23 @@ Are you sure you want to enable it?]])
 								until os.clock() > deadline or cfg.vicscout.role ~= "Scout"
 								if cfg.vicscout.role ~= "Scout" then return end
 								if state.kcHopCount then state.kcHopCount("scouted") end
+								if model and scout.wanted and not scout.wanted(level, gifted) then
+									status("Vicious lvl " .. tostring(level or "?") .. (gifted and " gifted" or "") .. " không hợp bộ lọc, đi tiếp")
+									model = nil
+								end
 								if model then
 									if state.kcHopCount and not scout.reported[game.JobId] then state.kcHopCount("foundVic") end
 									if not scout.reported[game.JobId] then
 										scout.reported[game.JobId] = true
-										local msg = string.format("🐝 Thấy %sVicious Bee lvl %s ở %s | VICSCOUT|%s|%s|%d|%s",
+										local msg = string.format("🐝 Thấy %sVicious Bee lvl %s ở %s | VICSCOUT|%s|%s|%d|%s|%s",
 											gifted and "GIFTED " or "", tostring(level or "?"), tostring(field or "?"),
-											game.JobId, tostring(level or ""), gifted and 1 or 0, tostring(field or ""))
+											game.JobId, tostring(level or ""), gifted and 1 or 0, tostring(field or ""), roomName())
 										if state.kitcetDcPost then state.kitcetDcPost(msg) end
 										pcall(ui.Notify, "Vic Scout", "Thấy Vicious Bee, đã báo acc Main")
 									end
 									status("có Vicious, đứng chờ Main (không đánh)")
-									local waitUntil = os.clock() + 300
+									local holdSec = math.clamp(tonumber(cfg.vicscout.altwait) or 300, 10, 1800)
+									local waitUntil = os.clock() + holdSec
 									local function fileReport(alive)
 										if scout.writeReport then scout.writeReport({ job = game.JobId, level = level, gifted = gifted, field = field, alive = alive, t = os.time(), by = localPlayer.Name }) end
 									end
@@ -82346,7 +82367,7 @@ Are you sure you want to enable it?]])
 									end
 									fileReport(false)
 									if cfg.vicscout.role ~= "Scout" then return end
-									status(model.Parent and "chờ quá 5 phút, đi tiếp" or "Vicious đã bị hạ, đi tiếp")
+									status(model.Parent and ("chờ quá " .. holdSec .. " giây, đi tiếp") or "Vicious đã bị hạ, đi tiếp")
 								else
 									status("không có Vicious, đi tiếp")
 								end
@@ -82386,13 +82407,15 @@ Are you sure you want to enable it?]])
 					-- Có đáng vào không: theo Min/Max Level và "Gifted Vicious Only" của acc Main
 					local function wanted(level, gifted)
 						level = tonumber(level)
-						if cfg.combat.giftedvicious and not gifted then return false end
+						if (cfg.vicscout.onlygifted or cfg.combat.giftedvicious) and not gifted then return false end
 						if level then
-							local lo, hi = tonumber(cfg.combat.viciousmin) or 1, tonumber(cfg.combat.viciousmax) or 12
+							local lo = math.max(tonumber(cfg.vicscout.minlvl) or 1, tonumber(cfg.combat.viciousmin) or 1)
+							local hi = math.min(tonumber(cfg.vicscout.maxlvl) or 12, tonumber(cfg.combat.viciousmax) or 12)
 							if level < lo or level > hi then return false end
 						end
 						return true
 					end
+					scout.wanted = wanted
 					local function score(d)
 						return (d.gifted and 100 or 0) + (tonumber(d.level) or 0)
 					end
@@ -82404,25 +82427,30 @@ Are you sure you want to enable it?]])
 					end
 
 					state.kitcetScoutMsg = function(content)
-						local jobId, level, gifted, field = string.match(content, "VICSCOUT|([%w%-]+)|(%d*)|(%d)|([^|`]*)")
-						if jobId and wanted(level, gifted == "1") and fieldOk(field) then joinVicious(jobId, level, field) end
+						local jobId, level, gifted, field, room = string.match(content, "VICSCOUT|([%w%-]+)|(%d*)|(%d)|([^|`]*)|?([%w_%-]*)")
+						if jobId and (room or "") == roomName() and wanted(level, gifted == "1") and fieldOk(field) then joinVicious(jobId, level, field) end
 					end
 
 					-- Tin báo qua file chung (acc phụ chạy Scout trên cùng máy, không cần Discord)
 					local VIC_DIR = "kitcet_vic"
+					local function vicDir()
+						local r = roomName()
+						return r ~= "" and (VIC_DIR .. "_" .. r) or VIC_DIR
+					end
 					local function readReports()
 						local out = {}
 						if not (readfile and isfile) then return out end
 						local paths = {}
 						pcall(function()
-							if listfiles and isfolder and isfolder(VIC_DIR) then
-								for _, p in ipairs(listfiles(VIC_DIR)) do
+							local dir = vicDir()
+							if listfiles and isfolder and isfolder(dir) then
+								for _, p in ipairs(listfiles(dir)) do
 									local name = string.match(tostring(p), "([^/\\]+)$") or ""
-									if string.match(name, "^%d+%.json$") or name == "last.json" then table.insert(paths, VIC_DIR .. "/" .. name) end
+									if string.match(name, "^%d+%.json$") or name == "last.json" then table.insert(paths, dir .. "/" .. name) end
 								end
 							end
 						end)
-						if #paths == 0 then paths = { VIC_DIR .. "/last.json" } end
+						if #paths == 0 then paths = { vicDir() .. "/last.json" } end
 						for _, p in ipairs(paths) do
 							pcall(function()
 								if isfile(p) then
@@ -82437,10 +82465,11 @@ Are you sure you want to enable it?]])
 					local function writeReport(data)
 						if not writefile then return end
 						pcall(function()
-							if makefolder and isfolder and not isfolder(VIC_DIR) then makefolder(VIC_DIR) end
+							local dir = vicDir()
+							if makefolder and isfolder and not isfolder(dir) then makefolder(dir) end
 							local s = HttpService:JSONEncode(data)
-							writefile(VIC_DIR .. "/" .. localPlayer.UserId .. ".json", s)
-							writefile(VIC_DIR .. "/last.json", s)
+							writefile(dir .. "/" .. localPlayer.UserId .. ".json", s)
+							writefile(dir .. "/last.json", s)
 						end)
 					end
 					scout.writeReport = writeReport
@@ -82486,6 +82515,16 @@ Are you sure you want to enable it?]])
 					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main. Cùng máy: tự báo qua file, khác máy: bật Discord Control.")
 					pcall(function() help.TextWrapped = true; help.Size = UDim2.new(1, 0, 0, 44) end)
 					scout.label = folder.AddLabel("Vic Scout: tắt")
+					folder.AddTextBox("Tên room (main và alt phải giống nhau)", function(text)
+						cfg.vicscout.room = tostring(text or "")
+						saveConfig()
+						pcall(ui.Notify, "Vic Scout", roomName() ~= "" and ("Room: " .. roomName()) or "Không dùng room (mọi acc chung một nhóm)")
+					end, cfg.vicscout.room ~= "" and cfg.vicscout.room or nil, true, { Size = 200 })
+					folder.AddSlider("Level Vicious thấp nhất", nil, 1, 12, "vicscout", "minlvl", { Left = true })
+					folder.AddSlider("Level Vicious cao nhất", nil, 1, 12, "vicscout", "maxlvl", { Left = true })
+					folder.AddSwitch("Chỉ tìm Vicious gifted", nil, "vicscout", "onlygifted")
+					folder.AddSlider("Alt giữ server chờ Main (giây)", nil, 10, 600, "vicscout", "altwait", { Left = true, Tooltip = "Scout thấy Vicious thì đứng giữ server bấy nhiêu giây chờ acc Main vào đánh." })
+					folder.AddSlider("Chờ trước khi nhảy server (giây)", nil, 0, 30, "vicscout", "delay", { Left = true })
 
 					if cfg.vicscout.role == "Scout" then
 						task.delay(3, function() state.kitcetScoutSetRole("Scout") end)
