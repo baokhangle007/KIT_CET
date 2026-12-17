@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b34" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b35" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -1876,7 +1876,7 @@ do
 		["Super Anti Lag"] = "Super Giảm Lag (tối đa)",
 		["Super Lag FPS"] = "FPS khi Super Giảm Lag",
 		["Giới hạn FPS"] = "Giới hạn FPS",
-		["Giới hạn thu phóng màn hình"] = "Giới hạn thu phóng màn hình",
+		["Giới hạn tầm nhìn"] = "Giới hạn tầm nhìn",
 		["Super Lag View Distance"] = "Tầm nhìn Super (1000 = không giới hạn)",
 		["Super Remove Flowers"] = "Super: Xoá hoa (giảm RAM)",
 		["Anti-Slide Movement"] = "Chống trượt khi di chuyển",
@@ -80801,7 +80801,7 @@ Are you sure you want to enable it?]])
 				end, 10, 60, "antilag", "superfps", { Left = true })
 				pcall(controls["Super Lag FPS"].Set, tonumber(cfg.antilag.superfps) or 30)
 
-				controls["Super Lag View Distance"] = antiLagFolder.AddSlider("Giới hạn thu phóng màn hình", nil, 50, 1000, "antilag", "superview", { Left = true })
+				controls["Super Lag View Distance"] = antiLagFolder.AddSlider("Giới hạn tầm nhìn", nil, 50, 1000, "antilag", "superview", { Left = true })
 				pcall(controls["Super Lag View Distance"].Set, tonumber(cfg.antilag.superview) or 350)
 
 				controls["Super Remove Flowers"] = antiLagFolder.AddSwitch("Xoá hoa (giảm RAM)", function(enabled)
