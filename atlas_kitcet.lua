@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b47" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b48" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -81367,23 +81367,7 @@ Are you sure you want to enable it?]])
 					end)
 					render()
 
-					local questPick = controls.kcalt.AddFolder("Chọn nhiệm vụ muốn làm", true)
-					local questNames = {}
-					for _, q in ipairs(questKeys) do table.insert(questNames, q[1]) end
-					local function applyQuests()
-						for _, q in ipairs(questKeys) do
-							local c = findCtl(q[2])
-							if c then pcall(c.Set, altCfg.quests[q[1]] == true) end
-						end
-						pcall(saveConfig)
-					end
-					state.kcAltApplyQuests = applyQuests
-					-- KIT_CET: lúc tải script/config KHÔNG tự áp danh sách (trước đây cứ chạy là bật hết quest); chỉ áp khi bạn đổi danh sách hoặc bấm nút
-					local questPickReady = false
-					questPick.AddDropdown("Nhiệm vụ muốn làm", questNames, false, function() if questPickReady then task.defer(applyQuests) end end, "kcalt", "quests", { Multiple = true })
-					task.delay(3, function() questPickReady = true end)
-					questPick.AddButton("Áp dụng nhiệm vụ đã chọn", function() applyQuests() ui.Notify("Auto Alt", "Đã bật/tắt nhiệm vụ theo danh sách đã chọn.") end)
-					questPick.AddLabel("Tick NPC nào thì làm nhiệm vụ NPC đó, bỏ tick thì bỏ qua.")
+					-- KIT_CET: đã xoá mục "Chọn nhiệm vụ muốn làm" (gây lỗi tự bật hết quest mỗi lần chạy). Bật/tắt quest trực tiếp ở tab Quests.
 
 					-- ===== Dùng trứng Silver / Basic để nâng ong =====
 					if type(cfg.kcegg) ~= "table" then cfg.kcegg = {} end
