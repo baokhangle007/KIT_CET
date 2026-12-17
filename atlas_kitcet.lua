@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b50" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b51" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -80683,10 +80683,18 @@ Are you sure you want to enable it?]])
 				end
 
 				local function superCullLoop(myGen)
+					local lastPos, lastView, lastCount = nil, nil, -1
 					while cfg and superLag.on and superLag.gen == myGen do
 						local char = localPlayer.Character
 						local root = char and char:FindFirstChild("HumanoidRootPart")
-						if root then
+						-- KIT_CET: chỉ quét lại khi đã đi xa > 40 stud / đổi tầm nhìn / có vật mới.
+						-- Trước đây quét toàn map mỗi giây (4000 vật mỗi khung hình) -> farm bị khựng theo nhịp.
+						local skip = false
+						if root and lastPos and lastView == cfg.antilag.superview and lastCount == #superCull.list then
+							if (root.Position - lastPos).Magnitude < 40 then skip = true end
+						end
+						if root and not skip then
+							lastPos, lastView = root.Position, cfg.antilag.superview
 							local view = tonumber(cfg.antilag.superview) or 350
 							local noLimit = view >= 1000
 							local rootPos = root.Position
@@ -80729,7 +80737,7 @@ Are you sure you want to enable it?]])
 								else
 									superCull.set[part], superCull.hidden[part], superCull.hiveOf[part] = nil, nil, nil
 								end
-								if i % 4000 == 0 then
+								if i % 1200 == 0 then
 									task.wait()
 									if not superLag.on or superLag.gen ~= myGen then return end
 								end
@@ -80740,6 +80748,7 @@ Are you sure you want to enable it?]])
 								newList[k], newX[k], newZ[k], newR[k] = list[i], xs[i], zs[i], rs[i]
 							end
 							superCull.list, superCull.xs, superCull.zs, superCull.rs = newList, newX, newZ, newR
+							lastCount = #newList
 						end
 						task.wait(1)
 					end
