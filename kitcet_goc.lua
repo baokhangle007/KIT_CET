@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g2" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g3" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -73579,14 +73579,14 @@ do
    syncSwitch("Autofarm", true, cfg.autofarm, "enabled")
    syncSwitch("Farm Fireflies", not hasSSA, cfg.autofarm, "farmfireflies")
    -- Anti Lag (per user screenshot: all on except Hide Flowers, Disable 3D Rendering, Hide BSS UI)
-   syncSwitch("Hide Tokens", true, cfg.antilag, "tokens")
+   syncSwitch("Hide Tokens", false, cfg.antilag, "tokens")
    syncSwitch("Hide Particles", true, cfg.antilag, "particles")
-   syncSwitch("Hide Precise Targets", true, cfg.antilag, "precise")
-   syncSwitch("Hide Duped Tokens", true, cfg.antilag, "dupedtokens")
-   syncSwitch("Hide Marks", true, cfg.antilag, "stations")
+   syncSwitch("Hide Precise Targets", false, cfg.antilag, "precise")
+   syncSwitch("Hide Duped Tokens", false, cfg.antilag, "dupedtokens")
+   syncSwitch("Hide Marks", false, cfg.antilag, "stations")
    syncSwitch("Hide Bees", true, cfg.antilag, "bees")
    syncSwitch("Hide Flowers", false, cfg.antilag, "flowers")
-   syncSwitch("Destroy Balloons", true, cfg.antilag, "balloons")
+   syncSwitch("Destroy Balloons", false, cfg.antilag, "balloons")
    syncSwitch("Destroy Textures", true, cfg.antilag, "textures")
    syncSwitch("Destroy Decorations", true, cfg.antilag, "decorations")
    syncSwitch("Disable 3D Rendering", false, cfg.antilag, "norender")
@@ -78781,6 +78781,13 @@ Are you sure you want to enable it?]])
 
 				-- KIT_CET: tắt Hide Tokens một lần cho mọi acc (token hiện lại, nhặt token theo cách thường)
 				if not cfg.antilag.tokensoffv1 then cfg.antilag.tokens = false; cfg.antilag.tokensoffv1 = true; pcall(saveConfig) end
+				-- KIT_CET: Super Giảm Lag / Bật tất cả giảm lag trước đây tự bật mấy mục này -> script không thấy token, mark, bong bóng
+				-- nên đứng ở mép field, đi rồi đứng theo nhịp, không nhặt token. Tắt 1 lần cho mọi config (muốn thì tự bật lại).
+				if not cfg.antilag.kcfarmsafev1 then
+					for _, key in ipairs({ "tokens", "dupedtokens", "precise", "stations", "balloons" }) do cfg.antilag[key] = false end
+					cfg.antilag.kcfarmsafev1 = true
+					pcall(saveConfig)
+				end
 				controls["Hide Tokens"] = antiLagFolder.AddSwitch("Hide Tokens", function(n)
 					if n then
 						local n, p = pcall(function()
@@ -79459,13 +79466,9 @@ Are you sure you want to enable it?]])
 				end
 				-- Bật lại các chế độ Anti Lag có sẵn: { tên switch, key cfg, cần hook }
 				local superLagSwitches = {
-					{ "Hide Tokens", "tokens", true },
+					-- KIT_CET: không bật Hide Tokens / Duped Tokens / Precise Targets / Marks / Destroy Balloons (làm hỏng farm)
 					{ "Hide Particles", "particles", true },
-					{ "Hide Precise Targets", "precise", true },
-					{ "Hide Duped Tokens", "dupedtokens", true },
-					{ "Hide Marks", "stations", true },
 					{ "Hide Bees", "bees" },
-					{ "Destroy Balloons", "balloons" },
 					{ "Destroy Textures", "textures" },
 					{ "Destroy Decorations", "decorations" },
 					{ "Hide Other Players", "players" },
@@ -80006,7 +80009,7 @@ Are you sure you want to enable it?]])
 						return e and e.api
 					end
 					local function on(name) local c = findCtl(name) if c then pcall(c.Set, true) end end
-					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Precise Targets", "Hide Marks", "Hide Bees", "Destroy Balloons", "Destroy Textures", "Super Anti Lag", "Super Remove Flowers", "Đồ họa siêu thấp", "Tắt âm thanh", "Xoá hết hiệu ứng" }) do
+					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Bees", "Destroy Textures", "Super Anti Lag", "Super Remove Flowers", "Đồ họa siêu thấp", "Tắt âm thanh", "Xoá hết hiệu ứng" }) do
 						on(name)
 						task.wait()
 					end
