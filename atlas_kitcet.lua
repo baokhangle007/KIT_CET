@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b13" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b14" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -82592,9 +82592,19 @@ Are you sure you want to enable it?]])
 					if ss.role == nil then ss.role = "Off" end
 					if type(ss.types) ~= "table" then ss.types = { Rare = true, Moon = true, Gummy = true, ["Epic+"] = true } end
 					local SCRIPT_URL = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/atlas_kitcet.lua"
-					local DIR = "kitcet_sprout"
+					if type(ss.room) ~= "string" then ss.room = "" end
+					if tonumber(ss.altwait) == nil then ss.altwait = 600 end
+					if tonumber(ss.delay) == nil then ss.delay = 0 end
+					if ss.net == nil then ss.net = false end
+					local function roomName()
+						return (string.gsub(tostring(ss.room or ""), "[^%w_%-]", ""))
+					end
+					local BASE_DIR = "kitcet_sprout"
+					local function sproutDir()
+						local r = roomName()
+						return r ~= "" and (BASE_DIR .. "_" .. r) or BASE_DIR
+					end
 					local SCAN_TIME = 12
-					local WAIT_MAX = 600
 					local sc = { label = nil, dropdown = nil, joining = false, tried = {} }
 					local names = { Off = "Tắt", Scout = "Scout (alt đi dò)", Main = "Main (vào farm)" }
 					local back = {}
@@ -82638,19 +82648,57 @@ Are you sure you want to enable it?]])
 					end
 
 					-- ---------- file chung (cùng máy) ----------
+					-- ---------- báo qua mạng (khác máy, không cần Discord) ----------
+					local function netTopic()
+						local r = roomName()
+						if not ss.net or #r < 4 then return nil end
+						return "https://ntfy.sh/kitcet_sprout_" .. r
+					end
+					local lastNetPost = 0
+					local function netPost(data)
+						local url = netTopic()
+						if not url or os.clock() - lastNetPost < 4 then return end
+						lastNetPost = os.clock()
+						local req = request or http_request or (syn and syn.request) or (http and http.request)
+						if not req then return end
+						task.spawn(function()
+							local title = string.format("Sprout %s - %s (%s)", tostring(data.kind or "?"), tostring(data.field or "?"), data.alive and "còn" or "đã hết")
+							pcall(req, { Url = url, Method = "POST", Body = HttpService:JSONEncode(data), Headers = { ["Content-Type"] = "text/plain", ["Title"] = title, ["Tags"] = data.alive and "seedling" or "x" } })
+						end)
+					end
+					local function netRead()
+						local out = {}
+						local url = netTopic()
+						if not url then return out end
+						local ok, body = pcall(function() return game:HttpGet(url .. "/json?poll=1&since=40s") end)
+						if not ok or type(body) ~= "string" then return out end
+						for line in string.gmatch(body, "[^\n]+") do
+							pcall(function()
+								local ev = HttpService:JSONDecode(line)
+								if type(ev) == "table" and ev.event == "message" and type(ev.message) == "string" then
+									local d = HttpService:JSONDecode(ev.message)
+									if type(d) == "table" and d.job then table.insert(out, d) end
+								end
+							end)
+						end
+						return out
+					end
 					local function writeReport(data)
+						netPost(data)
 						if not writefile then return end
 						pcall(function()
-							if makefolder and isfolder and not isfolder(DIR) then makefolder(DIR) end
+							local dir = sproutDir()
+							if makefolder and isfolder and not isfolder(dir) then makefolder(dir) end
 							local s = HttpService:JSONEncode(data)
-							writefile(DIR .. "/" .. localPlayer.UserId .. ".json", s)
-							writefile(DIR .. "/last.json", s)
+							writefile(dir .. "/" .. localPlayer.UserId .. ".json", s)
+							writefile(dir .. "/last.json", s)
 						end)
 					end
 					local function readReports()
 						local out = {}
 						if not (readfile and isfile) then return out end
 						local paths = {}
+						local DIR = sproutDir()
 						pcall(function()
 							if listfiles and isfolder and isfolder(DIR) then
 								for _, p in ipairs(listfiles(DIR)) do
@@ -82673,6 +82721,12 @@ Are you sure you want to enable it?]])
 
 					-- ---------- Scout ----------
 					local function hop()
+						local wait0 = math.clamp(tonumber(ss.delay) or 0, 0, 120)
+						if wait0 > 0 then
+							status("chờ " .. wait0 .. " giây rồi nhảy")
+							local t0 = os.clock()
+							while os.clock() - t0 < wait0 and ss.role == "Scout" do task.wait(0.5) end
+						end
 						local sh = state.sproutHop
 						local candidates = {}
 						local servers = nil
@@ -82720,17 +82774,18 @@ Are you sure you want to enable it?]])
 								if state.kcHopCount then state.kcHopCount("scouted") end
 								if sprout then
 									if state.kcHopCount then state.kcHopCount("foundSprout") end
-									post(string.format("🌱 Thấy Sprout **%s** ở %s | SPROUTSCOUT|%s|%s|%s", kind, tostring(field or "?"), game.JobId, kind, tostring(field or "")))
+									post(string.format("🌱 Thấy Sprout **%s** ở %s | SPROUTSCOUT|%s|%s|%s|%s", kind, tostring(field or "?"), game.JobId, kind, tostring(field or ""), roomName()))
 									pcall(ui.Notify, "Sprout Scout", "Thấy Sprout " .. kind .. ", đã báo acc Main")
 									status("có Sprout " .. kind .. ", đứng chờ Main (không farm)")
-									local waitUntil = os.clock() + WAIT_MAX
+									local holdSec = math.clamp(tonumber(ss.altwait) or 600, 10, 1800)
+									local waitUntil = os.clock() + holdSec
 									while sprout.Parent and os.clock() < waitUntil and ss.role == "Scout" do
 										writeReport({ job = game.JobId, kind = kind, field = field, alive = true, t = os.time(), by = localPlayer.Name })
 										task.wait(5)
 									end
 									writeReport({ job = game.JobId, kind = kind, field = field, alive = false, t = os.time(), by = localPlayer.Name })
 									if ss.role ~= "Scout" then return end
-									status(sprout.Parent and "chờ quá 10 phút, đi tiếp" or "Sprout đã hết, đi tiếp")
+									status(sprout.Parent and ("chờ quá " .. holdSec .. " giây, đi tiếp") or "Sprout đã hết, đi tiếp")
 								else
 									status("không có Sprout cần tìm, đi tiếp")
 								end
@@ -82773,16 +82828,18 @@ Are you sure you want to enable it?]])
 					end
 
 					state.kitcetSproutMsg = function(content)
-						local jobId, kind, field = string.match(content, "SPROUTSCOUT|([%w%-]+)|([^|`]*)|([^|`]*)")
-						if jobId then joinSprout(jobId, kind, field) end
+						local jobId, kind, field, room = string.match(content, "SPROUTSCOUT|([%w%-]+)|([^|`]*)|([^|`]*)|?([%w_%-]*)")
+						if jobId and (room or "") == roomName() and ss.types[kind] then joinSprout(jobId, kind, field) end
 					end
 
 					local function mainFileLoop()
 						while cfg and state and ss.role == "Main" and not state.stop do
 							if not sc.joining then
 								local best = nil
-								for _, d in ipairs(readReports()) do
-									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 then
+								local reports = readReports()
+								if netTopic() then for _, d in ipairs(netRead()) do table.insert(reports, d) end end
+								for _, d in ipairs(reports) do
+									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 and ss.types[d.kind] then
 										if not best or (RANK[d.kind] or 0) > (RANK[best.kind] or 0) then best = d end
 									end
 								end
@@ -82815,9 +82872,21 @@ Are you sure you want to enable it?]])
 					end)
 					pcall(function() sc.dropdown.SetValue(names[ss.role] or names.Off) end)
 					folder.AddDropdown("Loại Sprout cần báo", { "Basic", "Rare", "Moon", "Gummy", "Epic+" }, nil, function() saveConfig() end, "sproutscout", "types", { Multiple = true })
-					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main. Cùng máy: tự báo qua file, khác máy: bật Discord Control.")
+					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main, cùng tên room. Cùng máy: tự báo qua file. Khác máy: bật \"Báo qua mạng\".")
 					pcall(function() help.TextWrapped = true; help.Size = UDim2.new(1, 0, 0, 44) end)
 					sc.label = folder.AddLabel("Sprout Scout: tắt")
+					folder.AddTextBox("Tên room Sprout (main và alt giống nhau)", function(text)
+						ss.room = tostring(text or "")
+						saveConfig()
+						pcall(ui.Notify, "Sprout Scout", roomName() ~= "" and ("Room: " .. roomName()) or "Không dùng room (mọi acc chung một nhóm)")
+					end, ss.room ~= "" and ss.room or nil, true, { Size = 200 })
+					folder.AddSwitch("Báo Sprout qua mạng (khác máy)", function(v)
+						if v and #roomName() < 4 then
+							pcall(ui.Notify, "Sprout Scout", "Đặt tên room ít nhất 4 ký tự (nên dài, khó đoán) rồi bật lại.")
+						end
+					end, "sproutscout", "net", { Tooltip = "Main và alt ở khác máy vẫn báo cho nhau qua kênh ntfy.sh theo tên room.\nXem trên web: ntfy.sh/kitcet_sprout_<room>.\nKênh công khai: đặt tên room dài, khó đoán." })
+					folder.AddSlider("Alt giữ server chờ Main (giây)", nil, 10, 1200, "sproutscout", "altwait", { Left = true })
+					folder.AddSlider("Chờ trước khi nhảy server (giây)", nil, 0, 30, "sproutscout", "delay", { Left = true })
 
 					if ss.role ~= "Off" then
 						task.delay(3, function() state.kitcetSproutSetRole(ss.role) end)
