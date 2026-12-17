@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b18" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b19" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -83188,10 +83188,29 @@ Are you sure you want to enable it?]])
 					-- KIT_CET: bỏ mục "Hop 1 acc"; nút tự nhảy 1 acc nằm trong mục Vicious Hop / Sprout Hop
 					local vicFolder = state.kcVicHopFolder or tab.AddFolder("Vicious Hop", true)
 					local sproutFolder = state.kcSproutHopFolder or tab.AddFolder("Sprout Hop", true)
+					-- đưa nút tự nhảy 1 acc + trạng thái lên ĐẦU mục cho dễ thấy
+					local function pinTop(label, title, order)
+						pcall(function()
+							local box = label.Parent
+							label.LayoutOrder = order + 1
+							for _, child in ipairs(box:GetChildren()) do
+								local sw = child:FindFirstChild("Switch")
+								local t = sw and sw:FindFirstChild("Title")
+								if t and (t.Text == title or t.Text == ui.Tr(title)) then child.LayoutOrder = order end
+							end
+							for _, child in ipairs(box:GetChildren()) do
+								if child:IsA("GuiObject") and child.LayoutOrder == 0 then child.LayoutOrder = 10 end
+							end
+						end)
+					end
 					mirrorSwitch(vicFolder, "Vicious Server Hop (1 acc tự dò)", "Vicious Server Hop", function() return cfg.combat.vicioushop == true end)
 					local vicLabel = vicFolder.AddLabel("Vicious Hop: tắt")
+					pinTop(vicLabel, "Vicious Server Hop (1 acc tự dò)", -20)
 					mirrorSwitch(sproutFolder, "Sprout Server Hop (1 acc tự dò)", "Sprout Server Hop", function() return cfg.sprouts.hop == true end)
 					local sproutLabel = sproutFolder.AddLabel("Sprout Hop: tắt")
+					pinTop(sproutLabel, "Sprout Server Hop (1 acc tự dò)", -20)
+					pcall(function() if vicFolder.Refresh then vicFolder.Refresh() end end)
+					pcall(function() if sproutFolder.Refresh then sproutFolder.Refresh() end end)
 					if type(cfg.kchop) == "table" then
 						vicFolder.AddSwitch("Tự chạy lại sau khi nhảy", nil, "kchop", "autoreload", { Tooltip = "Mỗi lần nhảy server (Vicious/Sprout Hop, Scout, Main), tự xếp lịch chạy lại KIT_CET.\nCó autoexec rồi cũng không sao: script chỉ chạy 1 bản mỗi server." })
 					end
