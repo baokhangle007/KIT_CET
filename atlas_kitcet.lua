@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b31" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b32" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -4110,6 +4110,18 @@ end))
 
 	logger.table = function(...)
 		logger.print("Table", Color3.fromRGB(255, 255, 255), ...)
+	end
+
+	-- KIT_CET: ghi log lặp lại (cùng nội dung) tối đa 1 lần / 10 phút, tránh spam Console + Discord
+	state.kcLogOnce = function(...)
+		local parts = {}
+		for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+		local key = string.gsub(table.concat(parts, " "), "%d+", "#")
+		state.kcLogSeen = state.kcLogSeen or {}
+		local last = state.kcLogSeen[key]
+		if last and os.clock() - last < 600 then return end
+		state.kcLogSeen[key] = os.clock()
+		logger.log(...)
 	end
 
 	do
@@ -70674,7 +70686,7 @@ end
 						if eggPrice > localPlayer.CoreStats.Honey.Value then
 							state.kcEggWhy = "chờ đủ " .. tostring(eggPrice) .. " mật để mua trứng Basic"
 						end
-						if gearReserve > 0 and localPlayer.CoreStats.Honey.Value - eggPrice < gearReserve then logger.log("Progression: saving honey for gear before buying more eggs:", gearReserveItem, gearReserve) elseif gameApi:CanBuy(playerData, nil, eggPackage) then
+						if gearReserve > 0 and localPlayer.CoreStats.Honey.Value - eggPrice < gearReserve then (state.kcLogOnce or logger.log)("Progression: saving honey for gear before buying more eggs:", gearReserveItem, gearReserve) elseif gameApi:CanBuy(playerData, nil, eggPackage) then
 							logger.log("Buying basic eggs")
 							goTo(locations.BasicEggShop, "Basic Egg Shop")
 							task.wait(0.25)
@@ -71024,7 +71036,7 @@ end
 								progression._skipLogged = progression._skipLogged or {}
 								if not progression._skipLogged[nextItem] then
 									progression._skipLogged[nextItem] = true
-									logger.log("Progression: skipping", nextItem, "- already own better gear in this slot")
+									(state.kcLogOnce or logger.log)("Progression: skipping", nextItem, "- already own better gear in this slot")
 								end
 							end
 							end
@@ -71072,7 +71084,13 @@ end
 									if planterPriority[nextItem] then
 										continue
 									end
-									logger.log("Progression: skipping", nextItem, "- shop not accessible yet")
+									-- KIT_CET: mỗi món chỉ ghi log 1 lần / 10 phút (trước đây ghi liên tục, spam Console + Discord)
+									state.kcSkipLog = state.kcSkipLog or {}
+									local lastLog = state.kcSkipLog[nextItem]
+									if not lastLog or os.clock() - lastLog > 600 then
+										state.kcSkipLog[nextItem] = os.clock()
+										logger.log("Progression: skipping", nextItem, "- shop not accessible yet")
+									end
 									continue
 								end
 
@@ -71099,7 +71117,7 @@ end
 										local missKey = nextItem .. ":" .. tostring(costPart.Type)
 										if not progression._missingLogged[missKey] then
 											progression._missingLogged[missKey] = true
-											logger.log("Progression: waiting for materials for", nextItem, "- need", costPart.Amount, costPart.Type, "have", (playerData.Eggs or {})[costPart.Type] or 0)
+											(state.kcLogOnce or logger.log)("Progression: waiting for materials for", nextItem, "- need", costPart.Amount, costPart.Type, "have", (playerData.Eggs or {})[costPart.Type] or 0)
 										end
 
 										if itemCategory ~= "Sprinkler" and routeItem.Craft and (not craftQueuedItem or craftQueuedItem == nextItem) then
