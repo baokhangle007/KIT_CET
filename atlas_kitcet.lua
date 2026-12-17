@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b49" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b50" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -251,7 +251,7 @@ local cfg = {
   pbpurchase=true,pbquests=true,pbcombat=true,pbtoys=true,pbhive=true,pbplanters=true,pbfarming=false,
  },
 	vars = {
-		antislide = false,
+		antislide = true,
 		playerdensity = 2,
 		walkspeedenabled = false,
 		walkspeed = 45,
@@ -75233,9 +75233,10 @@ do
 	local loaded=configStore:Read("atlas/"..filename)
 	if loaded then mergeTable(cfg,loaded) end
 	-- KIT_CET: Anti-Slide phanh nhân vật ở mỗi điểm -> farm bị khựng; tắt 1 lần cho mọi config cũ (bật lại tay được)
-	if type(cfg.vars) == "table" and not cfg.vars.kcantislideoffv1 then
-		cfg.vars.kcantislideoffv1 = true
-		cfg.vars.antislide = false
+	-- KIT_CET: bật lại Anti-Slide 1 lần cho mọi config (giống Atlas gốc: dừng đúng điểm, không trượt) - bản b38 đã lỡ tắt
+	if type(cfg.vars) == "table" and not cfg.vars.kcantislideonv2 then
+		cfg.vars.kcantislideonv2 = true
+		cfg.vars.antislide = true
 	end
 	-- KIT_CET: dự phòng - nếu phần khởi động bị lỗi giữa chừng thì cài đặt vẫn được lưu (trước đây mất hết khi mở lại)
 	task.delay(25, function()
