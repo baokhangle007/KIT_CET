@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b35" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b36" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -55152,11 +55152,26 @@ local qolIcons = {
 		local borderColor=kc and Color3.fromHSV(hue,ksat*0.96,1) or Color3.fromHSV((cfg.rbc.outlinehue or 190)/360,1,math.clamp((cfg.rbc.outlinebrightness or 100)/100,0,1))
 		local outlineOn=cfg.rbc.uioutline or kc
 		local thickness=kc and 1 or (cfg.rbc.outlinethickness or 2)
-		if not self.themeScan or os.clock()-self.themeScan>1 then
-			self.themeScan=os.clock()
-			self.themeObjects=_G.atlas and _G.atlas:GetDescendants() or {}
+		-- KIT_CET: chỉ quét lại toàn bộ giao diện khi đổi màu; còn lại chỉ tô phần mới hiện ra (trước đây quét hết mỗi giây -> game khựng)
+		local sig=table.concat({tostring(kc),tostring(hue),tostring(ksat),tostring(brightness),tostring(outlineOn),tostring(thickness),tostring(cfg.rbc.outlineneon),tostring(cfg.rbc.outlinehue),tostring(cfg.rbc.outlinebrightness),tostring(cfg.rbc.uioutline)},"|")
+		local gui=_G.atlas
+		if gui and self.themeGui~=gui then
+			self.themeGui=gui
+			self.themeSig=nil
+			if self.themeConn then pcall(function() self.themeConn:Disconnect() end) end
+			self.themePending={}
+			self.themeConn=gui.DescendantAdded:Connect(function(o) if self.themePending then table.insert(self.themePending,o) end end)
 		end
-		for _, object in ipairs(self.themeObjects) do
+		local objects
+		if sig~=self.themeSig then
+			self.themeSig=sig
+			objects=gui and gui:GetDescendants() or {}
+			self.themePending={}
+		else
+			objects=self.themePending or {}
+			self.themePending={}
+		end
+		for _, object in ipairs(objects) do
 			if object.Name=="Title" and object:IsA("TextLabel") and object.Parent and object.Parent.Name=="Bar" then
 				object.TextColor3=kc and Color3.fromHSV(hue,ksat*0.53,1) or Color3.fromRGB(255,255,255)
 			end
