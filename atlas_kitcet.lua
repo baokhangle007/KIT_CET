@@ -1,4 +1,7 @@
-_G.KitcetVersion = "v1.6" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.7" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+-- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
+_G.KitcetModernUI = true
+pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -3151,6 +3154,12 @@ do
 	local ImageLabel = _G.background and Instance.new("ImageLabel") or Instance.new("Frame")
 	ImageLabel.Name = "Window"
 	ImageLabel.Active = true
+	if _G.KitcetModernUI then
+		local windowCorner = Instance.new("UICorner")
+		windowCorner.Name = "KcWindowCorner"
+		windowCorner.CornerRadius = UDim.new(0, 12)
+		windowCorner.Parent = ImageLabel
+	end
 	ImageLabel.BackgroundColor3 = color_
 	ImageLabel.BorderSizePixel = 0
 	ImageLabel.ClipsDescendants = true
@@ -3305,12 +3314,12 @@ end))
 	Frame.Size = UDim2.new(1, 0, 0, 25)
 	uiParts.bar = Frame
 	local UICorner = Instance.new("UICorner")
-	UICorner.CornerRadius = UDim.new(0, 5)
+	UICorner.CornerRadius = UDim.new(0, _G.KitcetModernUI and 10 or 5)
 	UICorner.Parent = Frame
 	local TextLabel = Instance.new("TextLabel")
 	TextLabel.Name = "Title"
 	TextLabel.BackgroundTransparency = 1
-	TextLabel.Font = Enum.Font.GothamBold
+	TextLabel.Font = (_G.KitcetModernUI and Enum.Font.GothamMedium or Enum.Font.GothamBold)
 	TextLabel.Text = title
 	TextLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 	TextLabel.TextSize = 14
@@ -3336,14 +3345,14 @@ end))
 	TextButton.AutoButtonColor = false
 	TextButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	TextButton.BackgroundTransparency = 0.96
-	TextButton.Font = Enum.Font.GothamBold
+	TextButton.Font = (_G.KitcetModernUI and Enum.Font.GothamMedium or Enum.Font.GothamBold)
 	TextButton.TextColor3 = Color3.fromRGB(237, 237, 237)
 	TextButton.TextSize = 11.5
 	TextButton.TextXAlignment = Enum.TextXAlignment.Left
 	TextButton.Size = UDim2.new(1, 0, 0, 23)
 	uiParts.tabbutton = TextButton
 	local UICorner2 = Instance.new("UICorner")
-	UICorner2.CornerRadius = UDim.new(0, 4)
+	UICorner2.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 	UICorner2.Parent = TextButton
 	local ImageLabel2 = Instance.new("ImageLabel")
 	ImageLabel2.Name = "TabIcon"
@@ -3370,7 +3379,7 @@ end))
 	TextButton2.AutoButtonColor = false
 	TextButton2.BackgroundColor3 = color_3
 	TextButton2.BorderSizePixel = 0
-	TextButton2.Font = Enum.Font.GothamBold
+	TextButton2.Font = (_G.KitcetModernUI and Enum.Font.GothamMedium or Enum.Font.GothamBold)
 	TextButton2.TextColor3 = Color3.new(0.784314, 0.784314, 0.784314)
 	TextButton2.TextSize = 13
 	TextButton2.TextXAlignment = Enum.TextXAlignment.Left
@@ -3378,7 +3387,7 @@ end))
 	TextButton2.Parent = Frame4
 	local UICorner3 = Instance.new("UICorner")
 	UICorner3.Name = "UICorner"
-	UICorner3.CornerRadius = UDim.new(0, 4)
+	UICorner3.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 	UICorner3.Parent = TextButton2
 	local ImageLabel3 = Instance.new("ImageLabel")
 	ImageLabel3.Name = "Indicator"
@@ -3398,11 +3407,11 @@ end))
 	Frame5.Parent = Frame4
 	local UICorner4 = Instance.new("UICorner")
 	UICorner4.Name = "UICorner"
-	UICorner4.CornerRadius = UDim.new(0, 4)
+	UICorner4.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 	UICorner4.Parent = Frame5
 	local UIListLayout2 = Instance.new("UIListLayout")
 	UIListLayout2.SortOrder = Enum.SortOrder.LayoutOrder
-	UIListLayout2.Padding = UDim.new(0, 4)
+	UIListLayout2.Padding = UDim.new(0, _G.KitcetModernUI and 6 or 4)
 	UIListLayout2.Parent = Frame5
 	local UIPadding = Instance.new("UIPadding")
 	UIPadding.Name = "UIPadding"
@@ -3431,14 +3440,14 @@ end))
 		TextButton3.BackgroundColor3 = uicolor
 		TextButton3.BorderSizePixel = 0
 		TextButton3.ClipsDescendants = true
-		TextButton3.Font = Enum.Font.GothamBold
+		TextButton3.Font = (_G.KitcetModernUI and Enum.Font.GothamMedium or Enum.Font.GothamBold)
 		TextButton3.TextColor3 = Color3.new(1, 1, 1)
 		TextButton3.TextSize = 13
 		TextButton3.Size = UDim2.new(0, 91, 0, 20)
 		uiParts.button = TextButton3
 		local UICorner5 = Instance.new("UICorner")
 		UICorner5.Name = "UICorner"
-		UICorner5.CornerRadius = UDim.new(0, 4)
+		UICorner5.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 		UICorner5.Parent = TextButton3
 	end
 
@@ -3472,7 +3481,7 @@ end))
 		TextButton3.Parent = Frame8
 		local UICorner5 = Instance.new("UICorner")
 		UICorner5.Name = "UICorner"
-		UICorner5.CornerRadius = UDim.new(0, 4)
+		UICorner5.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 		UICorner5.Parent = TextButton3
 		local TextLabel3 = Instance.new("TextLabel")
 		TextLabel3.Name = "Title"
@@ -3484,6 +3493,37 @@ end))
 		TextLabel3.TextSize = 13
 		TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
 		TextLabel3.Parent = TextButton3
+		if _G.KitcetModernUI then -- KIT_CET: nút gạt kiểu iPhone
+			TextButton3.Size = UDim2.new(0, 34, 0, 18)
+			TextButton3.Position = UDim2.new(0, 0, 0, 1)
+			TextButton3.TextTransparency = 1
+			TextButton3.BackgroundTransparency = 0
+			TextButton3.BackgroundColor3 = Color3.fromRGB(58, 61, 69)
+			TextButton3:SetAttribute("AtlasPreserveBeeColors", true)
+			UICorner5.CornerRadius = UDim.new(1, 0)
+			TextLabel3.Position = UDim2.new(1, 8, 0, -1)
+			local knob = Instance.new("Frame")
+			knob.Name = "KcKnob"
+			knob.BackgroundColor3 = Color3.new(1, 1, 1)
+			knob.BorderSizePixel = 0
+			knob.Size = UDim2.new(0, 14, 0, 14)
+			knob.Position = UDim2.new(0, 2, 0.5, -7)
+			knob:SetAttribute("AtlasPreserveBeeColors", true)
+			knob.Parent = TextButton3
+			local knobCorner = Instance.new("UICorner")
+			knobCorner.CornerRadius = UDim.new(1, 0)
+			knobCorner.Parent = knob
+		end
+	end
+	uiParts.kcSwitchStyle = function(btn)
+		local knob = btn and btn:FindFirstChild("KcKnob")
+		if not knob then return end
+		local on = btn.Text ~= ""
+		local accent = _G.uicolor or Color3.fromRGB(240, 138, 36)
+		local h, sat, v = accent:ToHSV()
+		btn.BackgroundColor3 = on and Color3.fromHSV(h, sat, math.max(v, 0.85)) or Color3.fromRGB(58, 61, 69)
+		btn.BackgroundTransparency = 0
+		knob.Position = on and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
 	end
 
 	do
@@ -3495,12 +3535,12 @@ end))
 		uiParts.textbox = Frame8
 		local UICorner5 = Instance.new("UICorner")
 		UICorner5.Name = "UICorner"
-		UICorner5.CornerRadius = UDim.new(0, 4)
+		UICorner5.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 		UICorner5.Parent = Frame8
 		local TextBox = Instance.new("TextBox")
 		TextBox.BackgroundTransparency = 1
 		TextBox.BorderSizePixel = 0
-		TextBox.Font = Enum.Font.GothamBold
+		TextBox.Font = (_G.KitcetModernUI and Enum.Font.GothamMedium or Enum.Font.GothamBold)
 		TextBox.MultiLine = false
 		TextBox.PlaceholderColor3 = Color3.new(0.784314, 0.784314, 0.784314)
 		TextBox.Text = ""
@@ -3523,7 +3563,7 @@ end))
 		TextButton3.AutoButtonColor = false
 		TextButton3.BackgroundColor3 = color_4
 		TextButton3.BorderSizePixel = 0
-		TextButton3.Font = Enum.Font.GothamBold
+		TextButton3.Font = (_G.KitcetModernUI and Enum.Font.GothamMedium or Enum.Font.GothamBold)
 		TextButton3.TextColor3 = Color3.new(0.784314, 0.784314, 0.784314)
 		TextButton3.TextSize = 13
 		TextButton3.TextXAlignment = Enum.TextXAlignment.Left
@@ -3531,7 +3571,7 @@ end))
 		TextButton3.Parent = Frame8
 		local UICorner5 = Instance.new("UICorner")
 		UICorner5.Name = "UICorner"
-		UICorner5.CornerRadius = UDim.new(0, 4)
+		UICorner5.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 		UICorner5.Parent = TextButton3
 		local ImageLabel4 = Instance.new("ImageLabel")
 		ImageLabel4.Name = "Indicator"
@@ -3550,7 +3590,7 @@ end))
 		Frame9.Parent = Frame8
 		local UICorner6 = Instance.new("UICorner")
 		UICorner6.Name = "UICorner"
-		UICorner6.CornerRadius = UDim.new(0, 4)
+		UICorner6.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 		UICorner6.Parent = Frame9
 		local ScrollingFrame = Instance.new("ScrollingFrame")
 		ScrollingFrame.Name = "Objects"
@@ -3567,7 +3607,7 @@ end))
 		UIListLayout3.Parent = ScrollingFrame
 		local UICorner7 = Instance.new("UICorner")
 		UICorner7.Name = "UICorner"
-		UICorner7.CornerRadius = UDim.new(0, 4)
+		UICorner7.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 		UICorner7.Parent = ScrollingFrame
 	end
 
@@ -3580,7 +3620,7 @@ end))
 		uiParts.slider = Frame8
 		local UICorner5 = Instance.new("UICorner")
 		UICorner5.Name = "UICorner"
-		UICorner5.CornerRadius = UDim.new(0, 4)
+		UICorner5.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 		UICorner5.Parent = Frame8
 		local TextButton3 = Instance.new("TextButton")
 		TextButton3.Name = "Button"
@@ -3595,12 +3635,12 @@ end))
 		Frame9.Parent = Frame8
 		local UICorner6 = Instance.new("UICorner")
 		UICorner6.Name = "UICorner"
-		UICorner6.CornerRadius = UDim.new(0, 4)
+		UICorner6.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
 		UICorner6.Parent = Frame9
 		local TextLabel3 = Instance.new("TextLabel")
 		TextLabel3.Name = "Title"
 		TextLabel3.BackgroundTransparency = 1
-		TextLabel3.Font = Enum.Font.GothamBold
+		TextLabel3.Font = (_G.KitcetModernUI and Enum.Font.GothamMedium or Enum.Font.GothamBold)
 		TextLabel3.TextColor3 = Color3.new(0.784314, 0.784314, 0.784314)
 		TextLabel3.TextSize = 13
 		TextLabel3.TextXAlignment = Enum.TextXAlignment.Center
@@ -3610,7 +3650,7 @@ end))
 		local TextLabel4 = Instance.new("TextLabel")
 		TextLabel4.Name = "Value"
 		TextLabel4.BackgroundTransparency = 1
-		TextLabel4.Font = Enum.Font.GothamBold
+		TextLabel4.Font = (_G.KitcetModernUI and Enum.Font.GothamMedium or Enum.Font.GothamBold)
 		TextLabel4.Text = "0"
 		TextLabel4.TextColor3 = Color3.new(0.784314, 0.784314, 0.784314)
 		TextLabel4.TextSize = 13
@@ -4482,6 +4522,9 @@ end))
 				local clone5 = uiParts.switch:Clone()
 				local switch = clone5.Switch
 				local title2 = switch.Title
+				if switch:FindFirstChild("KcKnob") then
+					switch:GetPropertyChangedSignal("Text"):Connect(function() uiParts.kcSwitchStyle(switch) end)
+				end
 				title2.Text = ui.Tr(rawTitle)
 				clone5.Parent = box
 
@@ -78964,7 +79007,7 @@ end
 						knob.Position = on and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
 					end
 					local function modernize(obj)
-						if not cfg.rbc.kcmodern then return end
+						if not _G.KitcetModernUI then return end
 						pcall(function()
 							if obj:IsA("UICorner") then
 								local parent = obj.Parent
@@ -79004,7 +79047,7 @@ end
 					end
 					local function applyModern()
 						local gui = _G.atlas
-						if not gui or not cfg.rbc.kcmodern then return end
+						if not gui or not _G.KitcetModernUI then return end
 						local win = gui:FindFirstChild("Window")
 						if win and not win:FindFirstChild("KcWindowCorner") then
 							local c = Instance.new("UICorner")
@@ -79015,28 +79058,33 @@ end
 						for _, obj in ipairs(gui:GetDescendants()) do modernize(obj) end
 						if not modernConn then
 							modernConn = gui.DescendantAdded:Connect(function(obj)
-								if cfg and cfg.rbc.kcmodern then task.defer(modernize, obj) end
+								if cfg and _G.KitcetModernUI then task.defer(modernize, obj) end
 							end)
 						end
 					end
 					state.kcApplyModern = applyModern
 					local modernFolder = themeTab.AddFolder("Kiểu giao diện")
+					cfg.rbc.kcmodern = _G.KitcetModernUI and true or false
 					modernFolder.AddSwitch("Giao diện mới (bo tròn, nút gạt)", function(v)
-						if v then
-							task.spawn(applyModern)
-						else
-							if modernConn then modernConn:Disconnect() modernConn = nil end
-							ui.Notify("Giao diện", "Đã tắt giao diện mới. Vào lại game (hoặc chạy lại script) để về kiểu cũ hoàn toàn.")
-						end
+						if v == (_G.KitcetModernUI and true or false) then return end
+						pcall(function()
+							if v then
+								if delfile and isfile("kitcet_classic.txt") then delfile("kitcet_classic.txt") end
+							else
+								writefile("kitcet_classic.txt", "1")
+							end
+						end)
+						ui.Notify("Giao diện", "Đã lưu. Chạy lại script (hoặc vào lại game) để đổi giao diện.")
 					end, "rbc", "kcmodern")
-					task.delay(1, function() pcall(applyModern) end)
+					modernFolder.AddLabel("Đổi xong cần chạy lại script để áp dụng.")
+					if _G.KitcetModernUI then task.delay(1, function() pcall(applyModern) end) end
 					-- cập nhật màu nút gạt khi đổi màu chủ đạo
 					task.spawn(function()
 						local last = nil
 						while cfg and state do
 							task.wait(1)
 							local now = _G.uicolor
-							if cfg.rbc.kcmodern and now ~= last and _G.atlas then
+							if _G.KitcetModernUI and now ~= last and _G.atlas then
 								last = now
 								for _, obj in ipairs(_G.atlas:GetDescendants()) do
 									if obj.Name == "KcKnob" and obj.Parent then pcall(toggleColors, obj.Parent) end
