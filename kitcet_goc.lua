@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g3" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g4" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -7531,6 +7531,43 @@ end))
 		end
 
 		return vector5
+	end
+
+	-- KIT_CET: tìm 100 lần không ra điểm "an toàn" thì bản gốc trả về rỗng -> nhân vật đứng im rồi thử lại, khựng theo nhịp.
+	-- Giờ vẫn chọn 1 điểm trong field, xa vật cần tránh nhất (không áp dụng lúc né đòn RBC / combat).
+	do
+		local kcRawRandomFieldPosition = randomFieldPosition
+		local function kcAvoidPos(k)
+			local ok, pos = pcall(function()
+				if typeof(k) == "Vector3" then return k end
+				if typeof(k) == "Instance" then
+					local plane = k:FindFirstChild("Plane")
+					return (plane or k).Position
+				end
+				if type(k) == "table" then return k.Position end
+			end)
+			return ok and typeof(pos) == "Vector3" and pos or nil
+		end
+		randomFieldPosition = function(constraints, widen, v71)
+			local p = kcRawRandomFieldPosition(constraints, widen, v71)
+			if p or v71 or type(constraints) ~= "table" or constraints.rbc or not position or not vector then return p end
+			local m = math.clamp(tonumber(cfg.autofarm and cfg.autofarm.edgemargin) or 8, 0, 30)
+			local x = math.max(4, math.floor(vector.X - m * 2))
+			local z = math.max(4, math.floor(vector.Z - m * 2))
+			local best, bestD = nil, nil
+			for _ = 1, 30 do
+				local c = Vector3.new(position.X + math.random(-math.floor(x / 2), math.floor(x / 2)), position.Y, position.Z + math.random(-math.floor(z / 2), math.floor(z / 2)))
+				local d = math.huge
+				if type(constraints.avoid) == "table" then
+					for k in pairs(constraints.avoid) do
+						local ap = kcAvoidPos(k)
+						if ap then d = math.min(d, (Vector3.new(ap.X, c.Y, ap.Z) - c).Magnitude) end
+					end
+				end
+				if not bestD or d > bestD then best, bestD = c, d end
+			end
+			return best
+		end
 	end
 
 	updateAvailableFields = function(forceUpdate)
@@ -56077,7 +56114,15 @@ end
 				if cfg.rbc.viewmovementtrail then target = state.rbcCombat:NextFarmPoint(options, target) end
 				target = state.rbcCombat:ShortHop(options,target)
 
-				if not target or not options.loot and not options.skipoverlap and not (not cfg.autofarm.farmballoons2 and not cfg.autofarm.farmmarks or questTasks:check(target)) then
+				-- KIT_CET: điểm bị từ chối (farm Marks/Balloons) liên tục 15 lần thì vẫn đi, tránh đứng im mãi
+				local kcReject = target and not options.loot and not options.skipoverlap and not (not cfg.autofarm.farmballoons2 and not cfg.autofarm.farmmarks or questTasks:check(target))
+				if kcReject then
+					state.kcRejectN = (state.kcRejectN or 0) + 1
+					if state.kcRejectN >= 15 then kcReject = false; state.kcRejectN = 0 end
+				else
+					state.kcRejectN = 0
+				end
+				if not target or kcReject then
 					nextMoveTime = nil;state.rbcCombat:KeepMoving(true)
 				else
 					local distance = distanceTo(target, true)
