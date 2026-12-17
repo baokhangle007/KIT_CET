@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b16" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b17" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -83297,7 +83297,7 @@ Are you sure you want to enable it?]])
 							end)
 						end
 					end)
-				end kitcetPingHopInit() end -- tách hàm riêng: tránh giới hạn 200 biến local của Luau
+				end local _ = kitcetPingHopInit end -- KIT_CET: đã bỏ mục "Đổi server khi lag mạng"; tách hàm riêng: tránh giới hạn 200 biến local của Luau
 
 				do local function kitcetScheduleInit()
 				-- ===== KIT_CET: Hẹn giờ – tự bật/tắt chức năng theo giờ + tự thoát game sau N giờ =====
