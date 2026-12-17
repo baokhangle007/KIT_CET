@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b38" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b39" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -75154,6 +75154,17 @@ do
 	local ok,pointer=pcall(readfile,"atlas-"..localPlayer.Name..".json")
 	local filename=requested or (ok and pointer) or "Preset 1.json"
 	if type(filename)~="string" or filename:find("[/\\:]") or not filename:match("%.json$") then filename="Preset 1.json" end
+	-- KIT_CET: mỗi acc một config riêng (tên acc). Trước đây mọi acc dùng chung "Preset 1" nên chỉnh acc này acc kia đổi theo.
+	if not requested and filename=="Preset 1.json" then
+		local own=localPlayer.Name..".json"
+		pcall(function()
+			if not isfile("atlas/"..own) then
+				local seed=(isfile("atlas/Preset 1.json") and readfile("atlas/Preset 1.json")) or (isfile("atlas/default.json") and readfile("atlas/default.json"))
+				if seed then writefile("atlas/"..own,seed) end
+			end
+		end)
+		filename=own
+	end
 	state.config=filename:gsub("%.json$","")
 	local loaded=configStore:Read("atlas/"..filename)
 	if loaded then mergeTable(cfg,loaded) end
