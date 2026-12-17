@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b8" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b9" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -82250,6 +82250,7 @@ Are you sure you want to enable it?]])
 					if tonumber(vs.altwait) == nil then vs.altwait = 300 end
 					if tonumber(vs.delay) == nil then vs.delay = 0 end
 					if type(vs.room) ~= "string" then vs.room = "" end
+					if vs.net == nil then vs.net = false end
 					local function roomName()
 						return (string.gsub(tostring(cfg.vicscout.room or ""), "[^%w_%-]", ""))
 					end
@@ -82437,6 +82438,41 @@ Are you sure you want to enable it?]])
 						local r = roomName()
 						return r ~= "" and (VIC_DIR .. "_" .. r) or VIC_DIR
 					end
+					-- Báo qua mạng (khác máy, không cần Discord): kênh ntfy.sh đặt theo tên room
+					local function netTopic()
+						local r = roomName()
+						if not cfg.vicscout.net or #r < 4 then return nil end
+						return "https://ntfy.sh/kitcet_vic_" .. r
+					end
+					local lastNetPost = 0
+					local function netPost(data)
+						local url = netTopic()
+						if not url or os.clock() - lastNetPost < 4 then return end
+						lastNetPost = os.clock()
+						local req = request or http_request or (syn and syn.request) or (http and http.request)
+						if not req then return end
+						task.spawn(function()
+							local title = string.format("%s Vicious lvl %s - %s (%s)", data.gifted and "GIFTED" or "", tostring(data.level or "?"), tostring(data.field or "?"), data.alive and "còn sống" or "đã hết")
+							pcall(req, { Url = url, Method = "POST", Body = HttpService:JSONEncode(data), Headers = { ["Content-Type"] = "text/plain", ["Title"] = title, ["Tags"] = data.alive and "bee" or "x" } })
+						end)
+					end
+					local function netRead()
+						local out = {}
+						local url = netTopic()
+						if not url then return out end
+						local ok, body = pcall(function() return game:HttpGet(url .. "/json?poll=1&since=40s") end)
+						if not ok or type(body) ~= "string" then return out end
+						for line in string.gmatch(body, "[^\n]+") do
+							pcall(function()
+								local ev = HttpService:JSONDecode(line)
+								if type(ev) == "table" and ev.event == "message" and type(ev.message) == "string" then
+									local d = HttpService:JSONDecode(ev.message)
+									if type(d) == "table" and d.job then table.insert(out, d) end
+								end
+							end)
+						end
+						return out
+					end
 					local function readReports()
 						local out = {}
 						if not (readfile and isfile) then return out end
@@ -82463,7 +82499,7 @@ Are you sure you want to enable it?]])
 					end
 
 					local function writeReport(data)
-						if not writefile then return end
+						if not writefile then netPost(data) return end
 						pcall(function()
 							local dir = vicDir()
 							if makefolder and isfolder and not isfolder(dir) then makefolder(dir) end
@@ -82471,6 +82507,7 @@ Are you sure you want to enable it?]])
 							writefile(dir .. "/" .. localPlayer.UserId .. ".json", s)
 							writefile(dir .. "/last.json", s)
 						end)
+						netPost(data)
 					end
 					scout.writeReport = writeReport
 
@@ -82478,7 +82515,9 @@ Are you sure you want to enable it?]])
 						while cfg and state and cfg.vicscout.role == "Main" and not state.stop do
 							if not scout.joining and not (state.viciousHop and state.viciousHop.fighting) then
 								local best = nil
-								for _, d in ipairs(readReports()) do
+								local reports = readReports()
+								if netTopic() then for _, d in ipairs(netRead()) do table.insert(reports, d) end end
+								for _, d in ipairs(reports) do
 									if d.alive and d.job ~= game.JobId and type(d.t) == "number" and os.time() - d.t <= 30 and wanted(d.level, d.gifted) and fieldOk(d.field) then
 										-- ưu tiên Gifted, rồi level cao
 										if not best or score(d) > score(best) then best = d end
@@ -82512,7 +82551,7 @@ Are you sure you want to enable it?]])
 						if role ~= cfg.vicscout.role then state.kitcetScoutSetRole(role) end
 					end)
 					pcall(function() scout.dropdown.SetValue(names[cfg.vicscout.role] or names.Off) end)
-					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main. Cùng máy: tự báo qua file, khác máy: bật Discord Control.")
+					local help = folder.AddLabel("Alt chọn Scout, acc chính chọn Main, cùng tên room. Cùng máy: tự báo qua file. Khác máy: bật \"Báo qua mạng\".")
 					pcall(function() help.TextWrapped = true; help.Size = UDim2.new(1, 0, 0, 44) end)
 					scout.label = folder.AddLabel("Vic Scout: tắt")
 					folder.AddTextBox("Tên room (main và alt phải giống nhau)", function(text)
@@ -82520,6 +82559,11 @@ Are you sure you want to enable it?]])
 						saveConfig()
 						pcall(ui.Notify, "Vic Scout", roomName() ~= "" and ("Room: " .. roomName()) or "Không dùng room (mọi acc chung một nhóm)")
 					end, cfg.vicscout.room ~= "" and cfg.vicscout.room or nil, true, { Size = 200 })
+					folder.AddSwitch("Báo qua mạng (khác máy, không cần Discord)", function(v)
+						if v and #roomName() < 4 then
+							pcall(ui.Notify, "Vic Scout", "Đặt tên room ít nhất 4 ký tự (nên dài, khó đoán) rồi bật lại.")
+						end
+					end, "vicscout", "net", { Tooltip = "Main và alt ở khác máy vẫn báo cho nhau qua kênh ntfy.sh theo tên room.\nKênh này công khai: ai biết tên room cũng đọc được ID server, nên đặt tên room dài, khó đoán (vd: kitket_8f3k2q)." })
 					folder.AddSlider("Level Vicious thấp nhất", nil, 1, 12, "vicscout", "minlvl", { Left = true })
 					folder.AddSlider("Level Vicious cao nhất", nil, 1, 12, "vicscout", "maxlvl", { Left = true })
 					folder.AddSwitch("Chỉ tìm Vicious gifted", nil, "vicscout", "onlygifted")
