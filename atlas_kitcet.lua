@@ -1,4 +1,4 @@
-_G.KitcetVersion = "v1.5" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "v1.6" -- KIT_CET: số phiên bản, tăng dần mỗi lần cập nhật
 -- KIT_CET: năm của Beesmas đang diễn ra (Beesmas thường kéo dài sang năm sau, nên tháng 1-9 tính là năm trước)
 _G.KitcetXmasYear = function()
 	local t = os.date("*t")
@@ -78948,6 +78948,101 @@ end
 						pcall(function() satSlider.Set(85) end)
 						pcall(saveConfig)
 						restyle()
+					end)
+
+					-- ===== Giao diện mới: hiện đại bo tròn (kiểu 1) =====
+					if cfg.rbc.kcmodern == nil then cfg.rbc.kcmodern = true end
+					local modernConn = nil
+					local function toggleColors(btn)
+						local knob = btn:FindFirstChild("KcKnob")
+						if not knob then return end
+						local on = btn.Text ~= ""
+						local accent = _G.uicolor or Color3.fromRGB(240, 138, 36)
+						local h, sat, v = accent:ToHSV()
+						btn.BackgroundColor3 = on and Color3.fromHSV(h, sat, math.max(v, 0.85)) or Color3.fromRGB(58, 61, 69)
+						btn.BackgroundTransparency = 0
+						knob.Position = on and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+					end
+					local function modernize(obj)
+						if not cfg.rbc.kcmodern then return end
+						pcall(function()
+							if obj:IsA("UICorner") then
+								local parent = obj.Parent
+								if parent and parent.Name == "Switch" and parent:IsA("TextButton") then return end
+								if obj.CornerRadius.Scale == 0 and obj.CornerRadius.Offset <= 6 then
+									obj.CornerRadius = UDim.new(0, (parent and parent.Name == "Window") and 12 or 8)
+								end
+							elseif obj:IsA("TextButton") and obj.Name == "Switch" and obj.Parent and obj.Parent.Name == "Switch" then
+								if obj:FindFirstChild("KcKnob") then return end
+								obj:SetAttribute("AtlasPreserveBeeColors", true)
+								obj.Size = UDim2.new(0, 34, 0, 18)
+								obj.Position = UDim2.new(0, 0, 0, 1)
+								obj.TextTransparency = 1
+								local corner = obj:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+								corner.CornerRadius = UDim.new(1, 0)
+								corner.Parent = obj
+								local knob = Instance.new("Frame")
+								knob.Name = "KcKnob"
+								knob.BackgroundColor3 = Color3.new(1, 1, 1)
+								knob.BorderSizePixel = 0
+								knob.Size = UDim2.new(0, 14, 0, 14)
+								knob:SetAttribute("AtlasPreserveBeeColors", true)
+								knob.Parent = obj
+								local kc = Instance.new("UICorner")
+								kc.CornerRadius = UDim.new(1, 0)
+								kc.Parent = knob
+								local title = obj:FindFirstChild("Title")
+								if title then title.Position = UDim2.new(1, 8, 0, -1) end
+								toggleColors(obj)
+								obj:GetPropertyChangedSignal("Text"):Connect(function() toggleColors(obj) end)
+							elseif obj:IsA("UIListLayout") and obj.Parent and obj.Parent.Name == "Box" then
+								if obj.Padding.Offset < 6 then obj.Padding = UDim.new(0, 6) end
+							elseif (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) and obj.Font == Enum.Font.GothamBold then
+								obj.Font = Enum.Font.GothamMedium
+							end
+						end)
+					end
+					local function applyModern()
+						local gui = _G.atlas
+						if not gui or not cfg.rbc.kcmodern then return end
+						local win = gui:FindFirstChild("Window")
+						if win and not win:FindFirstChild("KcWindowCorner") then
+							local c = Instance.new("UICorner")
+							c.Name = "KcWindowCorner"
+							c.CornerRadius = UDim.new(0, 12)
+							c.Parent = win
+						end
+						for _, obj in ipairs(gui:GetDescendants()) do modernize(obj) end
+						if not modernConn then
+							modernConn = gui.DescendantAdded:Connect(function(obj)
+								if cfg and cfg.rbc.kcmodern then task.defer(modernize, obj) end
+							end)
+						end
+					end
+					state.kcApplyModern = applyModern
+					local modernFolder = themeTab.AddFolder("Kiểu giao diện")
+					modernFolder.AddSwitch("Giao diện mới (bo tròn, nút gạt)", function(v)
+						if v then
+							task.spawn(applyModern)
+						else
+							if modernConn then modernConn:Disconnect() modernConn = nil end
+							ui.Notify("Giao diện", "Đã tắt giao diện mới. Vào lại game (hoặc chạy lại script) để về kiểu cũ hoàn toàn.")
+						end
+					end, "rbc", "kcmodern")
+					task.delay(1, function() pcall(applyModern) end)
+					-- cập nhật màu nút gạt khi đổi màu chủ đạo
+					task.spawn(function()
+						local last = nil
+						while cfg and state do
+							task.wait(1)
+							local now = _G.uicolor
+							if cfg.rbc.kcmodern and now ~= last and _G.atlas then
+								last = now
+								for _, obj in ipairs(_G.atlas:GetDescendants()) do
+									if obj.Name == "KcKnob" and obj.Parent then pcall(toggleColors, obj.Parent) end
+								end
+							end
+						end
 					end)
 
 					-- hình nền khung script
