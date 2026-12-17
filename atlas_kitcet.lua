@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b54" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b55" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -43,7 +43,7 @@ end
 
 -- Apply branding before the startup guard, including an already-running window.
 do
-	local titleText = "Kit_Ket" .. (_G.KitcetModernUI == false and " (giao diện cũ)" or "")
+	local titleText = "KIT CET" .. (_G.KitcetModernUI == false and " (giao diện cũ)" or "")
 	local connections = _G.AtlasTitleConnections
 	if type(connections) == "table" then
 		for _, connection in pairs(connections) do
@@ -768,6 +768,7 @@ local cfg = {
 		combatdistance = 12,
 		improveddodging = true,
 		showmovementpanel = false,
+		showupgradepanel = false,
 		closeroundsonly = false,
 		trailhue = 190,
 		uihue = 215,
@@ -809,6 +810,7 @@ local cfg = {
 		glitterfields = false,
 		glitterrounds = false,
 		goodcogupgrades = false,
+		smartupgrade = false,
 		viewhitboxes = false,
 		viewmovementtrail = false,
 		precise = false,
@@ -3345,7 +3347,7 @@ connections:Add("stopdrag", UserInputService.InputEnded:Connect(function(n)
 	end
 end))
 
-	local title = "Kit_Ket"
+	local title = "KIT CET"
 	_G.KitcetCtl = {} -- KIT_CET: sổ đăng ký mọi công tắc/thanh trượt/dropdown cho điều khiển từ xa
 	local uicolor = _G.uicolor and _G.uicolor or Color3.fromRGB(204, 122, 31)
 	local isDesktop
@@ -4262,7 +4264,7 @@ end))
 	do
 		local clone = uiParts.bar:Clone()
 		local indicator = clone.Indicator
-		clone.Title.Text = "Kit_Ket"
+		clone.Title.Text = "KIT CET"
 		if uiParts.kcChevron then pcall(uiParts.kcChevron, clone:FindFirstChild("Indicator")) end
 		if _G.KitcetModernUI then
 			pcall(function()
@@ -4932,6 +4934,10 @@ end))
 						end
 					end
 				end)
+
+				switchApi.Get = function()
+					return isOn
+				end
 
 				switchApi.Set = function(newState)
 					-- KIT_CET: ghi lại công tắc nào bị script tự bật (không phải bạn bấm) + dòng code gây ra, để tìm lỗi "tự bật hết"
@@ -46091,7 +46097,7 @@ do
 			Url = cfg.webhook.url,
 			Headers = { ["Content-Type"] = "application/json" },
 			Body = HttpService:JSONEncode({
-				username = "Kit_Ket",
+				username = "KIT CET",
 				avatar_url = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png",
 				embeds = {
 					{
@@ -46099,7 +46105,7 @@ do
 						description = message,
 						color = 0x5B8CFF,
 						timestamp = DateTime.now():ToIsoDate(),
-						footer = { text = "Kit_Ket " .. tostring(_G.KitcetVersion or "") .. ((showExecutor and identifyexecutor) and (" • " .. tostring(identifyexecutor())) or "") },
+						footer = { text = "KIT CET " .. tostring(_G.KitcetVersion or "") .. ((showExecutor and identifyexecutor) and (" • " .. tostring(identifyexecutor())) or "") },
 					},
 				},
 			}),
@@ -46177,7 +46183,7 @@ do
 
 		-- KIT_CET: không gửi số liệu qua máy chủ Atlas nữa, gửi thẳng về webhook của bạn
 
-		local message = { username = "Kit_Ket", avatar_url = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png", webhook = cfg.webhook.url }
+		local message = { username = "KIT CET", avatar_url = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png", webhook = cfg.webhook.url }
 		local embeds = {}
 		local embed = {}
 		local fields = {}
@@ -46196,7 +46202,7 @@ do
 		embed.color = state.stop and 0xE05561 or (cfg.autofarm.enabled and 0x3FC07A or 0x5B8CFF)
 		embed.thumbnail = { url = "https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png" }
 		embed.timestamp = DateTime.now():ToIsoDate()
-		embed.footer = { text = "Kit_Ket " .. tostring(_G.KitcetVersion or "") .. (identifyexecutor_ and (" • " .. identifyexecutor_) or "") }
+		embed.footer = { text = "KIT CET " .. tostring(_G.KitcetVersion or "") .. (identifyexecutor_ and (" • " .. identifyexecutor_) or "") }
 		embeds[1] = embed
 		message.embeds = embeds
 		local fields2 = message.embeds[1].fields
@@ -46795,6 +46801,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 	end
 
 	discord.SendDashboard = function()
+		logger.log("Dashboard: sending update to gumtune.net")
 		if cfg.webhook.key == "" or state.disconnect then
 			return
 		end
@@ -47319,7 +47326,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 
 			local ipairs_ = ipairs
-			local route = cfg.toys.route or remoteData.default
+			local route = (remoteData.Route and remoteData:Route()) or cfg.toys.route or remoteData.default
 
 			for _, routeStep in ipairs_(route) do
 				table.insert(routeList, routeStep)
@@ -55179,6 +55186,7 @@ local qolIcons = {
 		local label=self.intentTime and os.clock()-self.intentTime<3 and ui.Tr(self.intent) or ui.Tr("Travelling / farming")
 		if not root or not humanoid or humanoid.Health<=0 then label=ui.Tr("Waiting for character")
 		elseif self:Flat(humanoid.WalkToPoint-root.Position).Magnitude<1 then label=ui.Tr("At destination: ")..ui.Tr(self.intent or "idle") end
+	self.upgradePanel.Visible=cfg.rbc.showupgradepanel==true
 		self.movementPanel.Visible=cfg.rbc.showmovementpanel==true
 		self.movementPanel.Text=ui.Tr("MOVING TO: ")..label.."\n"..ui.Tr("Bear morph: ")..ui.Tr(buffs and buffs.Bear and "active" or "inactive")
 	end
@@ -65092,7 +65100,8 @@ do
 		if self:DriveCount("Broken") >= 1 then
 			self:Status("Đã nhặt Broken Drive, tới Science Bear")
 		else
-			self:Status("Chưa thấy Broken Drive, sẽ tìm lại sau Robo Pass Dispenser")
+			self.brokenDriveAssumed = true
+			self:Status("Không thấy Broken Drive trong map, coi như đã nhặt trước đó, tới Science Bear nhận nhiệm vụ")
 		end
 		return true
 	end
@@ -66049,7 +66058,7 @@ do
 			-- finishing a main quest first. Always claim the Drive quest
 			-- directly; only if the dialog repeatedly refuses to surface it
 			-- do we finish the already-active quest as an unblock fallback.
-			if self:DriveCount("Broken") < 1 then
+			if self:DriveCount("Broken") < 1 and not self.brokenDriveAssumed then
 				return self:PickupBrokenDrive()
 			end
 			if not self.roboIntroDone then
@@ -68316,6 +68325,9 @@ do
 		},
 		whitebees = { Digital = 1, Tabby = 2, Bear = 3, Photon = 4, Gummy = 5, Vector = 6 },
 		cogupgrades = { "Botnet", "Credit", "RAM", "Subscribe", "beeBay", "Stack Overflow" },
+		smartBlue = {"Botnet", "Credit", "RAM", "Subscribe", "VPN", "Nullify", "Homepage", "Sharpen", "Blue Screen", "Commit", "Equalize", "Expansion", "Multithread", "Outsource", "Router", "Saturate", "Virus", "Bandwidth", "Base-15", "beeBay", "Demarcate", "F5", "Inject", "Invert", "Proxy", "Refactor", "Respec: Red", "RGB", "Synchronize", "Torrent", "Virtual Pet", "Bluetooth", "Bruteforce", "Corrupt", "Fluid Simulation", "Optimize", "Overclock", "Pseudo-RNG", "Reboot", "The Cloud", "Wifi"},
+		smartRed = {"Botnet", "Credit", "RAM", "Subscribe", "VPN", "Nullify", "Homepage", "Overfit: Red", "Sharpen", "Equalize", "Expansion", "Multithread", "Outsource", "Router", "SSD: Red", "Virus", "Bandwidth", "Base-15", "beeBay", "Demarcate", "F5", "Inject", "Invert", "Proxy", "Refactor", "Respec: Blue", "RGB", "Synchronize", "Torrent", "Virtual Pet", "Bruteforce", "Corrupt", "Fluid Simulation", "Optimize", "Overclock", "Pseudo-RNG", "Reboot", "The Cloud", "Wifi"},
+		smartCaps = { Homepage = 5, Sharpen = 6, ["Overfit: Red"] = 5 },
 		upgrades = {},
 		bluepollen = { "Blue Pollen", "Blue Flowers" },
 		redpollen = { "Red Pollen", "Red Flowers" },
@@ -69069,14 +69081,25 @@ end
 					end
 				end
 
-				if not (not upgradeSelectScreen.Visible or not cfg.rbc.cogupgrades and not cfg.rbc.upgradesenabled and not cfg.rbc.goodcogupgrades) then
+				if not (not upgradeSelectScreen.Visible or not cfg.rbc.cogupgrades and not cfg.rbc.upgradesenabled and not cfg.rbc.goodcogupgrades and not cfg.rbc.smartupgrade) then
 					local canRerollUpgrades = true
+rbc._smartBestPrio = nil rbc._smartLocked = nil
+                        if cfg.rbc.smartupgrade then local _list = cfg.rbc.preset == "Red" and rbc.smartRed or rbc.smartBlue for _, _ch in ipairs(upgradeSelectScreen.ButtonFrame:GetChildren()) do if string.find(_ch.Name, "Button") and _ch.Visible and _ch.TextTitle.Visible then local _nm = string.gsub(string.gsub(string.match(_ch.TextTitle.Text, "%[.-%]") or "", "%[", ""), "%]", "") local _lv = tonumber(string.match(_ch.TextTitle.Text, "LVL (%d+)")) or 1 local _cp = rbc.smartCaps[_nm] local _pr = table.find(_list, _nm) if _pr and (not _cp or _lv <= _cp) then if _ch.FadeOut.Visible then rbc._smartLocked = true elseif not rbc._smartBestPrio or _pr < rbc._smartBestPrio then rbc._smartBestPrio = _pr end end end end end
 
 					for _, child in ipairs(upgradeSelectScreen.ButtonFrame:GetChildren()) do
 						if not (not string.find(child.Name, "Button") or not child.Visible or not child.TextTitle.Visible) then
 							local incomeUpgrade=findMatch(rbc.cogupgrades,child.TextTitle.Text)
-							local pickUpgrade = (cfg.rbc.cogupgrades or cfg.rbc.goodcogupgrades) and not child.FadeOut.Visible and incomeUpgrade
-							if cfg.rbc.goodcogupgrades and incomeUpgrade and child.FadeOut.Visible then
+local pickUpgrade = (cfg.rbc.cogupgrades or cfg.rbc.goodcogupgrades) and not child.FadeOut.Visible and incomeUpgrade
+                        if cfg.rbc.smartupgrade then
+                            local _list = cfg.rbc.preset == "Red" and rbc.smartRed or rbc.smartBlue
+                            local _name = string.gsub(string.gsub(string.match(child.TextTitle.Text, "%[.-%]") or "", "%[", ""), "%]", "")
+                            local _lvl = tonumber(string.match(child.TextTitle.Text, "LVL (%d+)")) or 1
+                            local _cap = rbc.smartCaps[_name]
+                            local _prio = table.find(_list, _name)
+                            pickUpgrade = (not child.FadeOut.Visible) and _prio ~= nil and (not _cap or _lvl <= _cap) and (not rbc._smartBestPrio or _prio <= rbc._smartBestPrio)
+                            if pickUpgrade then logger.log("Smart upgrade pick", _name, "priority", table.find(_list, _name)) end
+                        end
+							if (cfg.rbc.goodcogupgrades and incomeUpgrade) or (cfg.rbc.smartupgrade and rbc._smartLocked) and child.FadeOut.Visible then
 								canRerollUpgrades=nil
 								local lockButton=upgradeSelectScreen.LockFrame:FindFirstChild("Button"..(tonumber(string.match(child.Name,"%d+")) or 1))
 								if lockButton and lockButton.ImageTransparency~=0 then
@@ -69085,7 +69108,7 @@ end
 								end
 							end
 
-							if not pickUpgrade and not (not cfg.rbc.upgradesenabled or not cfg.rbc.upgrades) then
+							if not cfg.rbc.smartupgrade and not pickUpgrade and not (not cfg.rbc.upgradesenabled or not cfg.rbc.upgrades) then
 								local roundNumber = tonumber(string.match(box.TitleBar.Title.Text, "%d+"))
 								local upgradeLevel = tonumber(string.match(child.TextTitle.Text, "LVL (%d+)"))
 								local upgradeName = string.gsub(string.gsub(string.match(child.TextTitle.Text, "%[.-%]") or "", "%[", ""), "%]", "")
@@ -69134,7 +69157,7 @@ end
 						end
 					end
 
-					if not (not canRerollUpgrades or not cfg.rbc.rerollupgrades or not box.RerollButton.Visible or box.RerollButton.BackgroundTransparency ~= 0 or not (rbc.rerollupground ~= box.TitleBar.Title.Text or rbc.rerollupg < cfg.rbc.rerollupgmax)) then
+					if not (not canRerollUpgrades or (cfg.rbc.smartupgrade and (rbc._smartBestPrio or rbc._smartLocked)) or not (cfg.rbc.rerollupgrades or cfg.rbc.smartupgrade) or not box.RerollButton.Visible or box.RerollButton.BackgroundTransparency ~= 0 or not (rbc.rerollupground ~= box.TitleBar.Title.Text or rbc.rerollupg < (cfg.rbc.smartupgrade and 1 or cfg.rbc.rerollupgmax))) then
 						if rbc.reroll then
 							local reroll = rbc.reroll
 							local sinceUpgradeReroll = os.clock() - reroll
@@ -70373,13 +70396,15 @@ end
             if group == "gliders" then return "Parachute" end
             if group == "planters" then return "Eggs" end
             if group == "backpacks" then
-                if progression.backpackCategory then return progression.backpackCategory end
+                -- probe both categories every time; caching a failed probe
+                -- permanently skipped every backpack upgrade
                 local ok, cost = pcall(secureCall, gameApi.ItemPackages.GetCost, { Category = "Backpack", Type = itemName }, data or gameApi:Cache())
                 if ok and cost then
-                    progression.backpackCategory = "Backpack"
+                    -- category confirmed by cost probe
                     return "Backpack"
                 end
-                progression.backpackCategory = "Accessory"
+                local ok2, cost2 = pcall(secureCall, gameApi.ItemPackages.GetCost, { Category = "Accessory", Type = itemName }, data or gameApi:Cache())
+                if not (ok2 and cost2) then return "Backpack" end
                 return "Accessory"
             end
             return "Accessory"
@@ -70538,9 +70563,12 @@ end
 			local hasEmptyCell = nil
 			local blenderQueue = {}
 			local craftQueuedItem = nil
+			local planterBlenderQueue = {}
+			local planterCraftQueuedItem = nil
 			local ipairs_ = ipairs
 			local route = progression:Route()
 			local honeyLocked = state.bluePlaybook and state.bluePlaybook:IsHoneyLocked(playerData) or false
+			if state.motherBearPriority then return end
 
 			for _, routeStep in ipairs_(route) do
 				if not (routeStep.Type ~= "Bees" or type(routeStep.Data) ~= "number") then
@@ -70908,7 +70936,8 @@ end
 				for _, gname in pairs(bestGuards) do equipAcc(gname, "guard") end
 				equipAcc(bestOwned(progression.items.belts, acc), "belt")
 				equipAcc(bestOwned(progression.items.boots, acc), "boots")
-				local bestBag = bestOwned(progression.items.backpacks, ownedSet("Backpacks"))
+local _bagSet = ownedSet("Backpacks") for _bn in pairs(ownedSet("Accessories")) do _bagSet[_bn] = true end
+				local bestBag = bestOwned(progression.items.backpacks, _bagSet)
 				if bestBag and not isWorn(bestBag) then
 					gameApi:Event("ItemPackageEvent", "Equip", { Type = bestBag, Category = progression:ResolveCategory("backpacks", bestBag, playerData) })
 					logger.log("Progression: equipping best backpack", bestBag)
@@ -71036,18 +71065,19 @@ end
 				elseif not (routeItem.Type ~= "Purchase" or not (not routeItem.Bees or not not (routeItem.Bees <= state.bees))) then
 						local data2 = type(routeItem.Data) == "table" and routeItem.Data or { routeItem.Data }
 												local planterPriority = {}
-						if cfg.progression and cfg.progression.targetbuild == "Blue" then
+						if cfg.progression and cfg.progression.targetbuild ~= "Custom" then
 							planterPriority = { PlasticPlanter = true, CandyPlanter = true, ["Blue ClayPlanter"] = true, ["Red ClayPlanter"] = true, TackyPlanter = true }
 							local reordered = {}
+for _, _bagName in ipairs(progression.items.backpacks) do if table.find(data2, _bagName) then table.insert(reordered, _bagName) end end
 							for _, planterName in ipairs({ "PlasticPlanter", "CandyPlanter", "Blue ClayPlanter", "Red ClayPlanter", "TackyPlanter" }) do
 								if table.find(data2, planterName) then table.insert(reordered, planterName) end
 							end
 							for _, itemName in ipairs(data2) do
-								if not planterPriority[itemName] then table.insert(reordered, itemName) end
+								if not planterPriority[itemName] and not table.find(progression.items.backpacks, itemName) then table.insert(reordered, itemName) end
 							end
 							data2 = reordered
 						end
-						if not progression._bestGuardsEquipped then progression._bestGuardsEquipped = true local _eok, _eerr = pcall(equipBestGear, data2) if not _eok then logger.warn("Progression: equip best gear failed:", _eerr) end end
+if not progression._equipBestAt or os.clock() - progression._equipBestAt > 60 then progression._equipBestAt = os.clock() local _eok, _eerr = pcall(equipBestGear, data2) if not _eok then logger.warn("Progression: equip best gear failed:", _eerr) end end
 						local forwardOrder = (routeItem.Forward ~= false)
 						local startIdx, endIdx, stepIdx = 1, #data2, 1
 						if not forwardOrder then
@@ -71109,6 +71139,8 @@ end
 									end
 								end
 								isOwnedAlready = (ownedIndex ~= nil and ownedIndex >= itemIndex)
+							if itemGroup == "backpacks" and isOwnedAlready and ownedIndex and ownedIndex > itemIndex and not progression._bagDiagLogged then progression._bagDiagLogged = true local _bags = {} for _, _k in ipairs(keys) do for _, _o in pairs(playerData[_k] or {}) do if table.find(itemList, _o) then table.insert(_bags, _o) end end end logger.log("Progression: backpack owned check", nextItem, "ownedIndex", ownedIndex, "bags:", table.concat(_bags, ", ")) end
+							if isOwnedAlready and ownedIndex then local _eqIdx = 0 local _eqKnown = false local _ch = localPlayer.Character if itemGroup == "tools" then local _eqName = gameApi:Cache("EquippedCollector") _eqKnown = true if _eqName then local _i = table.find(itemList, _eqName) if _i and (_i < itemIndex or not lane or not progression.gearLanes[_eqName] or progression.gearLanes[_eqName] == lane) then _eqIdx = _i end end elseif itemGroup == "sprinklers" then local _eqName = gameApi:Cache("EquippedSprinkler") _eqKnown = true if _eqName then _eqIdx = table.find(itemList, _eqName) or 0 end elseif _ch then _eqKnown = true for _i, _bn in ipairs(itemList) do if _ch:FindFirstChild(_bn) and (_i < itemIndex or not lane or not progression.gearLanes[_bn] or progression.gearLanes[_bn] == lane) then _eqIdx = _i end end end progression._equipRetry = progression._equipRetry or {} local _ownedName = itemList[ownedIndex] local _key = itemGroup .. ":" .. _ownedName if _eqIdx >= ownedIndex then progression._equipRetry[_key] = nil elseif _eqKnown and _eqIdx < itemIndex then local _rt = progression._equipRetry[_key] if not _rt then _rt = { n = 0, at = 0 } progression._equipRetry[_key] = _rt end if _rt.n > 3 then isOwnedAlready = false logger.log("Progression: equipped gear is below", nextItem, "and equip of", _ownedName, "failed repeatedly - treating as not owned") elseif os.clock() - _rt.at > 10 then _rt.at = os.clock() _rt.n = _rt.n + 1 pcall(function() gameApi:Event("ItemPackageEvent", "Equip", { Type = _ownedName, Category = itemCategory }) if itemGroup == "backpacks" then gameApi:Event("ItemPackageEvent", "Equip", { Type = _ownedName, Category = itemCategory == "Accessory" and "Backpack" or "Accessory" }) end end) logger.log("Progression: owned but not equipped", _ownedName, "- equipping and rechecking next scan, attempt", _rt.n) end end end
 							if isOwnedAlready and ownedIndex and ownedIndex > itemIndex then
 								progression._skipLogged = progression._skipLogged or {}
 								if not progression._skipLogged[nextItem] then
@@ -71197,9 +71229,15 @@ end
 											(state.kcLogOnce or logger.log)("Progression: waiting for materials for", nextItem, "- need", costPart.Amount, costPart.Type, "have", (playerData.Eggs or {})[costPart.Type] or 0)
 										end
 
-										if itemCategory ~= "Sprinkler" and routeItem.Craft and (not craftQueuedItem or craftQueuedItem == nextItem) then
-											craftQueuedItem = nextItem
-											table.insert(blenderQueue, { Cost = costPart, Item = nextItem, Tickets = routeItem.BlenderTickets })
+										if itemCategory ~= "Sprinkler" and routeItem.Craft then
+										 local isPlanterItem = string.find(nextItem, "Planter") ~= nil
+										 if isPlanterItem and (not planterCraftQueuedItem or planterCraftQueuedItem == nextItem) then
+										  planterCraftQueuedItem = nextItem
+										  table.insert(planterBlenderQueue, { Cost = costPart, Item = nextItem, Tickets = routeItem.BlenderTickets })
+										 elseif not isPlanterItem and (not craftQueuedItem or craftQueuedItem == nextItem) then
+										  craftQueuedItem = nextItem
+										  table.insert(blenderQueue, { Cost = costPart, Item = nextItem, Tickets = routeItem.BlenderTickets })
+										 end
 										end
 									end
 								end
@@ -71369,11 +71407,18 @@ end
 				end
 			end
 
+table.sort(blenderQueue, function(x, y) local xb = table.find(progression.items.backpacks, x.Item) and 0 or 1 local yb = table.find(progression.items.backpacks, y.Item) and 0 or 1 return xb < yb end)
+            if #blenderQueue == 0 and #planterBlenderQueue > 0 then blenderQueue = planterBlenderQueue end
+            if #blenderQueue > 0 and (not progression._craftDiagAt or os.clock() - progression._craftDiagAt > 60) then
+                progression._craftDiagAt = os.clock()
+                logger.log("Progression: craft queue size =", #blenderQueue, "badgeGateOpen =", tostring(badgeGateOpen), "first =", tostring(blenderQueue[1] and blenderQueue[1].Item))
+            end
             if state.routeBuilder and #blenderQueue > 0 and badgeGateOpen then
                 state.routeBuilder:CraftQueue(blenderQueue)
                 return
             end
             if not badgeGateOpen then
+                if #blenderQueue > 0 and not progression._craftGateLogged then progression._craftGateLogged = true logger.log("Progression: craft queue waiting - Badge Bearers Guild gate not open yet") end
             else
                 local ok = not getTimer("Blender")
 
@@ -71740,6 +71785,7 @@ do
     end
 
     function builder:CraftMissing(item, amount, tickets, label)
+        logger.log("CraftMissing:", item, "x" .. tostring(amount), "for", label)
         local data = gameApi:Cache()
         if data.BlenderState then
             self.farmField = nil
@@ -71760,6 +71806,24 @@ do
             if state.bluePlaybook and state.bluePlaybook:IsHoneyLocked(data) then
                 self:Status("Waiting for " .. deficit .. " RoyalJelly (Honey locked) for " .. label)
                 return
+            end
+            if state.legacyNextItem and label ~= state.legacyNextItem then
+                local gearPackage = self:Package(state.legacyNextItem)
+                local gearCost = gearPackage and secureCall(gameApi.ItemPackages.GetCost, gearPackage, data)
+                local gearHoney = nil
+                local gearCostList = (type(gearCost) == "table" and not gearCost[1]) and { gearCost } or (gearCost or {})
+                for _, gearCostPart in ipairs(gearCostList) do
+                    if gearCostPart.Category == "Honey" then gearHoney = gearCostPart.Amount break end
+                end
+                local honeyNow = (data.CoreStats and data.CoreStats.Honey) or 0
+                if gearHoney and honeyNow < gearHoney then
+                    if state._rjSaveLoggedFor ~= state.legacyNextItem then
+                        state._rjSaveLoggedFor = state.legacyNextItem
+                        logger.log("Progression: saving honey for gear", state.legacyNextItem, gearHoney, "- not buying RoyalJelly for", label)
+                    end
+                    self:Status("Saving honey for gear " .. tostring(state.legacyNextItem) .. " before buying RoyalJelly for " .. label)
+                    return
+                end
             end
             self:Status("Buying " .. deficit .. " RoyalJelly for " .. label)
             if state.hiveProgression then
@@ -72575,7 +72639,7 @@ do
    local required=self:BondForLevel(self:LevelTarget(cell,cells),questData.bond)
    if not required then return didWork end
    local needed=math.max(1,math.ceil((required-(cell.bee.Bond or 0))/(self.treatBond or 10)))
-   if cfg.progression.treatbudget-self.spentTreats<needed then self:Status("Treat budget cannot cover the next full level");self.levelRetryAt=os.clock()+30;return didWork end
+   if cfg.progression.treatbudget-self.spentTreats<needed then if needed<=cfg.progression.treatbudget then self.spentTreats=0 else self:Status("Treat budget cannot cover the next full level");self.levelRetryAt=os.clock()+30;return didWork end end
    local available=math.max(0,((gameApi:Cache("Eggs") or {}).Treat or 0)-cfg.progression.treatreserve)
    if available<needed then
     local deficit=needed-available
@@ -73382,18 +73446,22 @@ if cfg.autofarm.autodig and controls["Auto Dig"] and not threads:Get("autodig") 
   return true
  end
  function p:MotherBearFeedStep(cells)
-  if not cfg.autoquest.motherbear or state.stop then return false end
+  if not cfg.autoquest.motherbear or state.stop then state.motherBearPriority=false return false end
+  if state.bees < 35 then state.motherBearPriority=false return false end
   local data=gameApi:Cache() or {}
   local active=data.Quests and data.Quests.Active or {}
   local motherSet={}
   for _,n in ipairs(questData.motherbear or {}) do motherSet[n]=true end
   local questName
   for _,q in ipairs(active) do if motherSet[q.Name] then questName=q.Name;break end end
-  if not questName then return false end
+  if not questName then state.motherBearPriority=false return false end
   local quest=secureCall(gameApi.Quests.Get,nil,questName)
-  if not quest or type(quest.Tasks)~="table" then return false end
+  if not quest or type(quest.Tasks)~="table" then state.motherBearPriority=false return false end
   local progress=secureCall(gameApi.Quests.Progress,nil,questName,data)
   local treatsNeeded=0
+  local useTreats=0
+  local useRJ=0
+  local feedItems={}
   local feedPlan={}
   for i,task in ipairs(quest.Tasks) do
    local prog=progress and progress[i]
@@ -73421,40 +73489,93 @@ if cfg.autofarm.autodig and controls["Auto Dig"] and not threads:Get("autodig") 
       treatsNeeded+=candidates[j].amount
       table.insert(feedPlan,candidates[j])
      end
+    elseif task.Type=="Use Items" and task.Item=="RoyalJelly" then
+     useRJ+=target-current
+    elseif task.Type=="Use Items" and (task.Item=="SunflowerSeed" or task.Item=="Strawberry" or task.Item=="Blueberry" or task.Item=="Pineapple") then
+     feedItems[task.Item]=(feedItems[task.Item] or 0)+(target-current)
     elseif task.Type=="Use Items" and task.Item=="Treat" then
      treatsNeeded+=target-current
+     useTreats+=target-current
     end
    end
   end
-  if treatsNeeded<1 then return false end
+  state.motherBearPriority = treatsNeeded>0
+  if treatsNeeded<1 and useRJ<1 and not next(feedItems) then state.motherBearPriority=false return false end
   local stock=(data.Eggs or {}).Treat or 0
   local deficit=treatsNeeded-stock
   if deficit>0 then
    local ok,costs=pcall(secureCall,gameApi.ItemPackages.GetCost,{Category="Eggs",Type="Treat",Amount=deficit},data)
    local cost=ok and type(costs)=="table" and (costs.Amount or (costs[1] and costs[1].Amount)) or nil
    local honey=localPlayer.CoreStats.Honey.Value
-   if not cost or honey<cost then
+   if (not cost or honey<cost) then
     self:Status("Mother Bear: need "..formatNumber(cost or 0).." Honey for treats ("..formatNumber(honey).."); farming first")
     return false
    end
-   self:Status("Mother Bear priority: buying "..deficit.." treats")
-   if not self:BuyItem("Treat",deficit,true) then return false end
-   local deadline=os.clock()+4
-   while self.pendingPurchase and os.clock()<deadline and not state.stop and not cfg.rbc.enabled do
-    self:PurchasePending()
-    if not self.pendingPurchase then break end
-    task.wait(0.2)
+   local buyAmount=deficit
+   -- full deficit affordable here (checked above)
+   if buyAmount<1 then
+    if stock<1 then self:Status("Mother Bear: need "..formatNumber(cost or 0).." Honey for treats ("..formatNumber(honey).."); farming first");return false end
+   else
+    self:Status("Mother Bear priority: buying "..buyAmount.." treats")
+    if not self:BuyItem("Treat",buyAmount,true) then return false end
+    local deadline=os.clock()+4
+    while self.pendingPurchase and os.clock()<deadline and not state.stop and not cfg.rbc.enabled do
+     self:PurchasePending()
+     if not self.pendingPurchase then break end
+     task.wait(0.2)
+    end
+    if self.pendingPurchase then return true end
+    stock+=buyAmount
    end
-   if self.pendingPurchase then return true end
   end
   if #feedPlan>0 then
    if not self:AtHive() then return false end
    local fed=false
    for _,plan in ipairs(feedPlan) do
     if state.stop then break end
-    if self:CellAction(plan.cell,"Treat",plan.amount,{bypassTreatBudget=true}) then fed=true end
+    local feedAmount=math.min(plan.amount, stock)
+    if feedAmount>=1 and self:CellAction(plan.cell,"Treat",feedAmount,{bypassTreatBudget=true}) then fed=true stock-=feedAmount end
    end
    if fed then self:Status("Mother Bear: fed bees toward "..questName);return true end
+   return false
+  end
+  if useRJ>0 then
+   if ((data.Eggs or {}).RoyalJelly or 0)<1 then self:Status("Mother Bear: need Royal Jelly for "..questName);return false end
+   local common={Basic=true,Bomber=true,Brave=true,Bumble=true,Cool=true,Hasty=true,Looker=true,Rad=true,Rascal=true,Stubborn=true}
+   local eventBee={Tabby=true,Festive=true,Vicious=true,Gummy=true,Cobalt=true,Crimson=true,Photon=true,Puppy=true,Bear=true,Digital=true,Windy=true}
+   local pickCommon,pickPlain,pickAny
+   for _,cell in ipairs(cells) do
+    if not self:Gifted(cell.bee) then
+     if common[cell.bee.Type] and not pickCommon then pickCommon=cell end
+     if not eventBee[cell.bee.Type] and not pickPlain then pickPlain=cell end
+     if not pickAny then pickAny=cell end
+    end
+   end
+   local pick=pickCommon or pickPlain or pickAny
+   if pick and self:CellAction(pick,"RoyalJelly",1,{bypassBudget=true}) then
+    self:Status("Mother Bear: used Royal Jelly for "..questName);return true
+   end
+   return false
+  end
+  if useTreats>0 then
+   if not self:AtHive() then return false end
+   local bestCell
+   for _,cell in ipairs(cells) do if not bestCell or (cell.bee.Lvl or 1)<(bestCell.bee.Lvl or 1) then bestCell=cell end end
+   local feedTreats=math.min(useTreats, stock)
+   if bestCell and feedTreats>=1 and self:CellAction(bestCell,"Treat",feedTreats,{bypassTreatBudget=true}) then
+    self:Status("Mother Bear: fed "..feedTreats.." treats for "..questName);return true
+   end
+   return false
+  end
+  for item,remaining in pairs(feedItems) do
+   local amount=math.min(remaining,(data.Eggs or {})[item] or 0)
+   if amount<1 then self:Status("Mother Bear: need "..item.." for "..questName);return false end
+   if not self:AtHive() then return false end
+   local bestCell
+   for _,cell in ipairs(cells) do if not bestCell or (cell.bee.Lvl or 1)<(bestCell.bee.Lvl or 1) then bestCell=cell end end
+   if bestCell and self:CellAction(bestCell,item,amount) then
+    self:Status("Mother Bear: fed "..amount.." "..item.." for "..questName);return true
+   end
    return false
   end
   self:Status("Mother Bear: treats ready for "..questName)
@@ -73564,7 +73685,8 @@ do
 
  local function syncSwitch(controlName, desired, cfgTable, cfgKey)
   local current = cfgTable[cfgKey] == true
-  if current == desired then return end
+  local controlState = controls[controlName] and controls[controlName].Get and controls[controlName].Get()
+  if current == desired and (controlState == nil or controlState == desired) then return end
   if controls[controlName] and controls[controlName].Set then
    controls[controlName].Set(desired)
   else
@@ -73771,6 +73893,7 @@ do
   if not self.statusLabel or not self.statusLabel.Parent then return end
   local line1 = ui.Tr("Stage: ") .. ui.Tr(self.lastStage) .. " | " .. ui.Tr("Bees: ") .. tostring(self.lastBees) .. "/50 | " .. ui.Tr("Gifted: ") .. tostring(math.min(self.lastGifted, 40)) .. "/40"
   local line2 = ui.Tr("SSA: ") .. ui.Tr(self.lastSSA) .. " | " .. ui.Tr("Honey: ") .. formatNumber(self.lastHoney) .. " | " .. ui.Tr("Next: ") .. ui.Tr(tostring(self.lastNext))
+  if self.nextGearLabel and self.nextGearLabel.Parent then self.nextGearLabel.Text = ui.Tr("Next gear: ") .. tostring(state.legacyNextItem or "-") end
   self.statusLabel.Text = line1 .. "\n" .. line2
  end
 
@@ -73806,6 +73929,84 @@ do
 
    local beeCount = #cells
    local hasSSA = hp:HasSSA(playerData)
+   if not self._buildLogged then self._buildLogged=true logger.log("Atlas build 2026-12-16 13:49") end
+   if not self._combatDiagLogged then
+    self._combatDiagLogged = true
+    local kingControl = controls["Auto Kill King Beetle"]
+    logger.log("Playbook combat gates: pbcombat =", tostring(cfg.progression.pbcombat), "bees =", beeCount, "kingCfg =", tostring(cfg.combat.killkingbeetle), "kingSwitch =", tostring(kingControl and kingControl.Get and kingControl.Get()))
+   end
+
+   if cfg.progression.pbcombat then
+    local lv9PlusEarly = 0
+    for _, cell in ipairs(cells) do if (cell.bee.Lvl or 1) >= 9 then lv9PlusEarly += 1 end end
+    syncSwitch("Auto Kill King Beetle", beeCount >= 25, cfg.combat, "killkingbeetle")
+    syncSwitch("Auto Kill Tunnel Bear", lv9PlusEarly >= 10 and beeCount >= 15, cfg.combat, "killtunnelbear")
+    syncSwitch("Auto Kill Vicious Bee", beeCount >= 25, cfg.combat, "killvicious")
+    syncSwitch("Gifted Vicious Only", false, cfg.combat, "giftedvicious")
+    syncSwitch("Auto Kill Mondo Chick", beeCount >= 25, cfg.combat, "killmondochick")
+    syncSwitch("Collect Mondo Chick Loot", beeCount >= 25, cfg.combat, "lootmondo")
+    if not self._combatSyncLogged then
+     self._combatSyncLogged = true
+     local kc = controls["Auto Kill King Beetle"]
+     logger.log("Playbook combat sync: kingCfg =", tostring(cfg.combat.killkingbeetle), "kingSwitch =", tostring(kc and kc.Get and kc.Get()))
+    end
+   end
+
+   -- Early quest toggles sync (before sections that may yield/error)
+   if cfg.progression.pbquests then
+    local completedEarly = {}
+    for _, qName in ipairs((playerData.Quests and playerData.Quests.Completed) or {}) do completedEarly[qName] = true end
+    local blackCountEarly = 0
+    if questData and questData.blackbear then
+     for _, qName in ipairs(questData.blackbear) do
+      if completedEarly[qName] then blackCountEarly += 1 end
+     end
+    end
+    local blackDoneEarly = completedEarly["Quest Of Legends"] == true or blackCountEarly >= 35
+    syncSwitch("Auto Black Bear", not blackDoneEarly, cfg.autoquest, "blackbear")
+    syncSwitch("Auto Black Bear 2", false, cfg.autoquest, "blackbear2")
+    syncSwitch("Auto Mother Bear", completedEarly["The Family Final"] ~= true, cfg.autoquest, "motherbear")
+    syncSwitch("Auto Panda Bear", not (completedEarly["Ultimate Ant Annihilation 5"] == true or completedEarly["Ready For The Red Drive?"] == true), cfg.autoquest, "pandabear")
+    syncSwitch("Auto Science Bear", beeCount >= 10, cfg.autoquest, "sciencebear")
+    syncSwitch("Auto Dapper Bear", beeCount >= 10 and state.dapper == true, cfg.autoquest, "dapperbear")
+    syncSwitch("Auto Onett", beeCount >= 30, cfg.autoquest, "onett")
+    syncSwitch("Auto Spirit Bear", beeCount >= 35, cfg.autoquest, "spiritbear")
+    if not self._blackDiagLogged then
+     self._blackDiagLogged = true
+     local bc = controls["Auto Black Bear"]
+     logger.log("Playbook Black Bear: completed =", blackCountEarly, "blackDone =", tostring(blackDoneEarly), "switch =", tostring(bc and bc.Get and bc.Get()))
+    end
+   end
+
+   -- Puffshroom farming from 25 bees (config chosen for blue progression)
+   if cfg.progression.pbfarming then
+    local puffOn = beeCount >= 25
+    syncSwitch("Farm Puffshrooms Combat", puffOn, cfg.puffshrooms, "enabled")
+    if puffOn then
+     syncSwitch("Puff High Level Priority", true, cfg.puffshrooms, "highlvlpriority")
+     syncSwitch("Puff Maintain Blessing", true, cfg.puffshrooms, "maintain")
+     syncSwitch("Puff Chase Zone", true, cfg.puffshrooms, "chase")
+     syncOption("Preferred Chase Field", "Pine Tree Forest", cfg.puffshrooms, "chasefield")
+     syncOption("Minimum Rarity", "Common", cfg.puffshrooms, "rarity")
+     syncSlider("Minimum Level", 1, cfg.puffshrooms, "min")
+     syncSlider("Maximum Level", 15, cfg.puffshrooms, "max")
+     syncSlider("Minimum Time (seconds)", 30, cfg.puffshrooms, "mintime")
+     syncMultiMap("Priority Fields", { ["Pine Tree Forest"]=true, ["Bamboo Field"]=true }, cfg.puffshrooms, "priorityfields")
+    end
+   end
+
+   -- Dispensers early sync (free ones always on, gated ones by bee count)
+   if cfg.progression.pbtoys then
+    syncSwitch("Auto Blueberry Dispenser", false, cfg.dispensers, "blueberry")
+    syncSwitch("Auto Honey Dispenser", false, cfg.dispensers, "honey")
+    syncSwitch("Auto Strawberry Dispenser", false, cfg.dispensers, "strawberry")
+    syncSwitch("Auto Treat Dispenser", false, cfg.dispensers, "treat")
+    syncSwitch("Auto Coconut Dispenser", false, cfg.dispensers, "coconut")
+    syncSwitch("Auto Royal Jelly Dispenser", false, cfg.dispensers, "royaljelly")
+    syncSwitch("Auto Glue Dispenser", beeCount >= 20, cfg.dispensers, "glue")
+    syncSwitch("Auto Ant Pass Dispenser", beeCount >= 20, cfg.dispensers, "antpass")
+    syncSwitch("Auto Robo Pass Dispenser", beeCount >= 30, cfg.dispensers, "robopass")
+   end
 
    -- 1. Purchase, Craft RJ, Promo Codes & Field Transition
    if cfg.progression.pbpurchase then
@@ -73855,6 +74056,17 @@ do
    local poolCounts = (playerData.Totals and playerData.Totals.QuestPoolCounts) or {}
 
    local blackDone = completed["Quest Of Legends"] == true or poolCounts["Black Bear 2"] ~= nil
+   local blackCompletedCount = 0
+   if questData and questData.blackbear then
+    for _, qName in ipairs(questData.blackbear) do
+     if completed[qName] then blackCompletedCount += 1 end
+    end
+   end
+   if blackCompletedCount >= 35 then blackDone = true end
+   if not self._blackDiagLogged then
+    self._blackDiagLogged = true
+    logger.log("Playbook Black Bear: completed =", blackCompletedCount, "blackDone =", tostring(blackDone), "pool =", tostring(poolCounts["Black Bear"]), "pool2 =", tostring(poolCounts["Black Bear 2"]))
+   end
    if not blackDone and questData and questData.blackbear then
     for i = 35, #questData.blackbear do
      if completed[questData.blackbear[i]] then blackDone = true break end
@@ -73873,19 +74085,19 @@ do
 
    syncSwitch("Auto Black Bear", not blackDone, cfg.autoquest, "blackbear")
    syncSwitch("Auto Black Bear 2", false, cfg.autoquest, "blackbear2")
-   syncClaimNpc("Black Bear", not blackDone)
+   syncClaimNpc("Black Bear", true)
 
    syncSwitch("Auto Mother Bear", not motherDone, cfg.autoquest, "motherbear")
-   syncClaimNpc("Mother Bear", not motherDone)
+   syncClaimNpc("Mother Bear", true)
 
    syncSwitch("Auto Panda Bear", not pandaDone, cfg.autoquest, "pandabear")
-   syncClaimNpc("Panda Bear", not pandaDone)
+   syncClaimNpc("Panda Bear", true)
    if not pandaDone and beeCount >= 15 then
     syncSwitch("Farm Ants", true, cfg.autoquest, "ants")
    end
 
    syncSwitch("Auto Polar Bear", not polarDone, cfg.autoquest, "polarbear")
-   syncClaimNpc("Polar Bear", not polarDone)
+   syncClaimNpc("Polar Bear", true)
 
    local scienceOn = state.bees >= 10
    local dapperOn = state.bees >= 10 and state.dapper == true
@@ -73893,16 +74105,38 @@ do
    local spiritOn = state.bees >= 35
 
    syncSwitch("Auto Science Bear", scienceOn, cfg.autoquest, "sciencebear")
-   syncClaimNpc("Science Bear", scienceOn)
+   syncClaimNpc("Science Bear", true)
 
    syncSwitch("Auto Dapper Bear", dapperOn, cfg.autoquest, "dapperbear")
-   syncClaimNpc("Dapper Bear", dapperOn)
+   syncClaimNpc("Dapper Bear", true)
 
    syncSwitch("Auto Onett", onettOn, cfg.autoquest, "onett")
-   syncClaimNpc("Onett", onettOn)
+   syncClaimNpc("Onett", true)
 
    syncSwitch("Auto Spirit Bear", spiritOn, cfg.autoquest, "spiritbear")
-   syncClaimNpc("Spirit Bear", spiritOn)
+   syncClaimNpc("Spirit Bear", true)
+   syncSwitch("Feed Bees", true, cfg.autoquest, "feedbees")
+   syncSwitch("Level Up Bees", true, cfg.autoquest, "levelbees")
+   syncSwitch("Auto Quest", true, cfg.autoquest, "enabled")
+   syncSwitch("Farm Pollen", true, cfg.autoquest, "pollen")
+   syncSwitch("Farm Goo", true, cfg.autoquest, "goo")
+   syncSwitch("Farm Mobs", true, cfg.autoquest, "mobs")
+   syncSwitch("Farm Ants", true, cfg.autoquest, "ants")
+   syncSwitch("Farm Rage Tokens", true, cfg.autoquest, "ragetokens")
+   syncSwitch("Farm Puffshrooms", true, cfg.autoquest, "puffshrooms")
+   syncSwitch("Farm Blooms", true, cfg.autoquest, "blooms")
+   syncSwitch("Do Duped Tokens", true, cfg.autoquest, "dupedtokens")
+   syncSwitch("Do Wind Shrine", true, cfg.autoquest, "windshrine")
+   syncSwitch("Do Memory Match", true, cfg.autoquest, "memorymatch")
+   syncSwitch("Share Jelly Beans", true, cfg.autoquest, "sharebeans")
+   syncSwitch("Craft Items", true, cfg.autoquest, "craft")
+   syncSwitch("Use Toys", true, cfg.autoquest, "toys")
+   syncSwitch("Use Tools", true, cfg.autoquest, "tools")
+   syncMultiMap("Allowed Planters", { ["Paper Planter"]=true, ["Plastic Planter"]=true, ["Candy Planter"]=true, ["Red Clay Planter"]=true, ["Blue Clay Planter"]=true, ["Tacky Planter"]=true, ["Pesticide Planter"]=true, ["Petal Planter"]=true, ["Heat-Treated Planter"]=true, ["Hydroponic Planter"]=true, ["The Planter Of Plenty"]=true }, cfg.autoquest, "allowedplanters")
+   syncSwitch("Plant Planters", true, cfg.autoquest, "planters")
+   syncSwitch("Purchase Treats To Level Up", true, cfg.autoquest, "treats")
+   syncSwitch("Use Royal Jelly", true, cfg.autoquest, "rj")
+   syncMultiMap("Auto Claim Quests", { ["Bee Bear"]=true, ["Black Bear"]=true, ["Brown Bear"]=true, ["Bucko Bee"]=true, ["Dapper Bear"]=true, ["Honey Bee"]=true, ["Mother Bear"]=true, ["Onett"]=true, ["Panda Bear"]=true, ["Polar Bear"]=true, ["Riley Bee"]=true, ["Science Bear"]=true, ["Spirit Bear"]=true }, cfg.autoquest, "claim2")
   end
 
   -- 3. Combat Gates
@@ -73981,7 +74215,7 @@ do
     end
    end
 
-   syncSwitch("Auto Glue Dispenser", beeCount >= 20 and gooTier >= 2 and gumdrops >= 1, cfg.dispensers, "glue")
+   syncSwitch("Auto Glue Dispenser", beeCount >= 20, cfg.dispensers, "glue")
    syncSwitch("Auto Ant Pass Dispenser", beeCount >= 20, cfg.dispensers, "antpass")
    syncSwitch("Auto Robo Pass Dispenser", beeCount >= 30, cfg.dispensers, "robopass")
   end
@@ -74028,6 +74262,24 @@ do
    syncSwitch("Auto Dig", true, cfg.autofarm, "autodig")
    syncSwitch("Autofarm", true, cfg.autofarm, "enabled")
    syncSwitch("Farm Fireflies", not hasSSA, cfg.autofarm, "farmfireflies")
+   syncSwitch("Auto Claim Badges", true, cfg.autofarm, "badgesclaim")
+   -- Farm Badges: 25+ bees until Badge Bearers Guild (blender) opens, then stop;
+   -- after SSA, farm again until eligible for The Supreme Saturator.
+   local guildGate = workspace:FindFirstChild("Gates") and workspace.Gates:FindFirstChild("Badge Build Gate")
+   local guildDoor = guildGate and guildGate:FindFirstChild("Door")
+   local guildOpen = beeCount >= 15 and guildDoor ~= nil and guildDoor:IsA("BasePart") and not guildDoor.CanCollide
+   local saturatorOwned = false
+   for _, sprinklerName in pairs(playerData.Sprinklers or {}) do
+    if sprinklerName == "The Supreme Saturator" then saturatorOwned = true break end
+   end
+   local saturatorEligible = saturatorOwned
+   if not saturatorEligible then
+    local okReq, reqMet = pcall(secureCall, gameApi.StatReqs, playerData, { Type = "Earn Badges", Amount = 10, Tier = 5 })
+    saturatorEligible = okReq and reqMet == true
+   end
+   local farmBadgesOn = (beeCount >= 25 and not guildOpen and not hasSSA) or (hasSSA and not saturatorEligible)
+   syncSwitch("Farm Badges", farmBadgesOn, cfg.autofarm, "farmbadges")
+
    -- Anti Lag (per user screenshot: all on except Hide Flowers, Disable 3D Rendering, Hide BSS UI)
    syncSwitch("Hide Tokens", false, cfg.antilag, "tokens") -- KIT_CET: giữ token hiện
    syncSwitch("Hide Particles", true, cfg.antilag, "particles")
@@ -76053,7 +76305,7 @@ which bees and get all 3 targets if
 			controls["Face Method"] = faceFolder.AddDropdown("Face Method", { "Shift Lock", "BodyGyro" }, nil, nil, "face", "method")
 			faceFolder.AddDropdown("Shift Lock Direction", { "North", "East", "South", "West" }, nil, nil, "face", "sldirection")
 
-			Puffshrooms.AddSwitch("Farm Puffshrooms", function(n)
+			controls["Farm Puffshrooms Combat"] = Puffshrooms.AddSwitch("Farm Puffshrooms", function(n)
 				if n and not connections:Get("puffshrooms") then
 					connections:Add("puffshrooms", workspace.Happenings.Puffshrooms.ChildAdded:Connect(function(G)
 						tracked.puffshrooms[G] = true
@@ -76072,7 +76324,7 @@ which bees and get all 3 targets if
 				end
 			end, "puffshrooms", "enabled")
 
-			Puffshrooms.AddSwitch("High Level Priority", nil, "puffshrooms", "highlvlpriority")
+			controls["Puff High Level Priority"] = Puffshrooms.AddSwitch("High Level Priority", nil, "puffshrooms", "highlvlpriority")
 			do -- KIT_CET: ưu tiên độ hiếm Puffshroom theo điểm
 				if type(cfg.kcpuff) ~= "table" then cfg.kcpuff = {} end
 				for k, v in pairs({ enabled = false, mythic = 5, legendary = 4, epic = 3, rare = 2, common = 1 }) do
@@ -76083,14 +76335,14 @@ which bees and get all 3 targets if
 					Puffshrooms.AddSlider("Điểm " .. rar .. " (0 = bỏ qua)", nil, 0, 5, "kcpuff", string.lower(rar), { Left = true })
 				end
 			end
-			Puffshrooms.AddSwitch("Maintain 100x Blessing", nil, "puffshrooms", "maintain")
+			controls["Puff Maintain Blessing"] = Puffshrooms.AddSwitch("Maintain 100x Blessing", nil, "puffshrooms", "maintain")
 			Puffshrooms.AddSlider("Minimum Level", nil, 1, 30, "puffshrooms", "min", { Left = true })
 			Puffshrooms.AddSlider("Maximum Level", nil, 1, 30, "puffshrooms", "max", { Left = true })
 			Puffshrooms.AddSlider("Minimum Time (seconds)", nil, 1, 60, "puffshrooms", "mintime", { Left = true })
 			Puffshrooms.AddDropdown("Minimum Rarity", { "Common", "Rare", "Epic", "Legendary" }, nil, nil, "puffshrooms", "rarity")
 			Puffshrooms.AddDropdown("Allowed Fields", availableFields, true, nil, "puffshrooms", "blacklistedfields", { Field = true, Multiple = true, Blacklist = true })
 			Puffshrooms.AddDropdown("Priority Fields", availableFields, true, nil, "puffshrooms", "priorityfields", { Field = true, Multiple = true })
-			Puffshrooms.AddSwitch("Chase to 15 Bee Zone", nil, "puffshrooms", "chase")
+			controls["Puff Chase Zone"] = Puffshrooms.AddSwitch("Chase to 15 Bee Zone", nil, "puffshrooms", "chase")
 			Puffshrooms.AddDropdown("Preferred Chase Field", puffChase.mainFields, nil, nil, "puffshrooms", "chasefield")
 			Puffshrooms.AddSlider("Swap Field After (seconds)", nil, 5, 120, "puffshrooms", "chaseswap", { Left = true })
 			Puffshrooms.AddSlider("Zone Mode From Level", nil, 1, 15, "puffshrooms", "chasemin", { Left = true })
@@ -76420,7 +76672,7 @@ which bees and get all 3 targets if
 				questSettingsFolder.AddSwitch("Farm Puffshrooms", nil, "autoquest", "puffshrooms")
 				questSettingsFolder.AddSwitch("Farm Blooms", nil, "autoquest", "blooms")
 
-				questSettingsFolder.AddSwitch("Do Duped Tokens", function(n)
+				controls["Do Duped Tokens"] = questSettingsFolder.AddSwitch("Do Duped Tokens", function(n)
 					watchDupedTokens(n)
 					watchAlerts(n)
 				end, "autoquest", "dupedtokens")
@@ -76890,11 +77142,11 @@ which bees and get all 3 targets if
 
 				Boosters.AddSlider("Minimum Field Boost To Farm", nil, 1, 4, "boosters", "min", { Left = true })
 				Boosters.AddSlider("Wanted Field Boost", nil, 1, 4, "boosters", "wanted", { Left = true })
-				Dispensers.AddSwitch("Auto Blueberry Dispenser", nil, "dispensers", "blueberry", { Group = true })
-				Dispensers.AddSwitch("Auto Honey Dispenser", nil, "dispensers", "honey", { Group = true })
-				Dispensers.AddSwitch("Auto Strawberry Dispenser", nil, "dispensers", "strawberry", { Group = true })
-				Dispensers.AddSwitch("Auto Treat Dispenser", nil, "dispensers", "treat", { Group = true })
-				Dispensers.AddSwitch("Auto Coconut Dispenser", nil, "dispensers", "coconut")
+				controls["Auto Blueberry Dispenser"] = Dispensers.AddSwitch("Auto Blueberry Dispenser", nil, "dispensers", "blueberry", { Group = true })
+				controls["Auto Honey Dispenser"] = Dispensers.AddSwitch("Auto Honey Dispenser", nil, "dispensers", "honey", { Group = true })
+				controls["Auto Strawberry Dispenser"] = Dispensers.AddSwitch("Auto Strawberry Dispenser", nil, "dispensers", "strawberry", { Group = true })
+				controls["Auto Treat Dispenser"] = Dispensers.AddSwitch("Auto Treat Dispenser", nil, "dispensers", "treat", { Group = true })
+				controls["Auto Coconut Dispenser"] = Dispensers.AddSwitch("Auto Coconut Dispenser", nil, "dispensers", "coconut")
 				controls["Auto Ant Pass Dispenser"] = Dispensers.AddSwitch("Auto Ant Pass Dispenser", nil, "dispensers", "antpass")
 				controls["Auto Robo Pass Dispenser"] = Dispensers.AddSwitch("Auto Robo Pass Dispenser", nil, "dispensers", "robopass")
 				controls["Auto Royal Jelly Dispenser"] = Dispensers.AddSwitch("Auto Royal Jelly Dispenser", nil, "dispensers", "royaljelly", { Cannon = true })
@@ -77148,6 +77400,7 @@ do
         end
     end, "progression", "autoplaybook")
     pb.statusLabel = pbFolder.AddLabel("")
+    pb.nextGearLabel = pbFolder.AddLabel("")
     pb.statusLabel.TextWrapped = true
     pb.statusLabel.Size = UDim2.new(1, 0, 0, 34)
     pbFolder.AddButton("Run Playbook Step Now", function()
@@ -78618,6 +78871,7 @@ more accurate dodging]],
                 rbcQuestFolder.AddSwitch("Reroll If Hive Color Not Met", nil, "rbc", "rerollquests")
 				rbcQuestFolder.AddSlider("Minimum Round For Reroll", nil, 4, 25, "rbc", "rerollmin", { Left = true })
 				rbcQuestFolder.Toggle(true, true)
+rbcUpgradeFolder.AddSwitch("Auto Upgrade Thông Minh", nil, "rbc", "smartupgrade", {Tooltip="Buy upgrades by Blue/Red preset priority; reroll when no good upgrade is offered and cogs >= 20."})
 				rbcUpgradeFolder.AddSwitch("Good Auto Buy Cog Upgrades", nil, "rbc", "goodcogupgrades", {Tooltip="Buy offered cog-income upgrades and lock unaffordable ones until they can be purchased. Prevents rerolls while saving a desired offer."})
 				rbcUpgradeFolder.AddSwitch("Buy Cog Upgrades", nil, "rbc", "cogupgrades")
 				controls["Auto Buy Upgrades"] = rbcUpgradeFolder.AddSwitch("Auto Buy Upgrades", nil, "rbc", "upgradesenabled")
@@ -78958,7 +79212,7 @@ more accurate dodging]],
 				end, "webhook", "dashboard")
 
 				dashboardFolder.AddTextBox("API Key", function(n)
-					webhook2.key = n
+					webhook2.key = string.gsub(tostring(n or ""), "^%s*(.-)%s*$", "%1")
 					saveConfig()
 				end, webhook2.key, true)
 
