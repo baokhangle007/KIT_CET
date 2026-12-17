@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b26" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b27" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -74909,6 +74909,7 @@ end
 		local holder = Home.AddLabel("")
 		holder.Text = ""
 		holder.Size = UDim2.new(1, -10, 0, 120)
+		holder.Visible = false -- KIT_CET: bỏ ảnh mèo to ở giữa tab Home
 		local img = Instance.new("ImageLabel")
 		img.Name = "KitcetHomeImage"
 		img.BackgroundTransparency = 1
@@ -75097,6 +75098,7 @@ end
 	-- KIT_CET: tab Home chỉ để thời gian + thông số farm + Stop Everything; ngôn ngữ chuyển sang tab Config
 	do -- KIT_CET: đổi hình ở tab Home
 		local imgFolder = controls.config.AddFolder("Hình tab Home")
+		pcall(function() imgFolder.SetVisible(false) end)
 		imgFolder.AddTextBox("Link ảnh hoặc ID ảnh Roblox", function(text)
 			cfg.misc.kchomeimg = text or ""
 			saveConfig()
@@ -79496,6 +79498,18 @@ end
 							footer.Size = UDim2.new(1, 0, 0, 24)
 							footer.ZIndex = 1
 							footer.Parent = win
+							-- bo tròn 2 góc dưới cho khớp khung (góc trên vẫn vuông)
+							local footCorner = Instance.new("UICorner")
+							footCorner.CornerRadius = UDim.new(0, 12)
+							footCorner.Parent = footer
+							local footTop = Instance.new("Frame")
+							footTop.Name = "KcFooterTop"
+							footTop.BackgroundColor3 = footer.BackgroundColor3
+							footTop.BorderSizePixel = 0
+							footTop.Size = UDim2.new(1, 0, 0.5, 0)
+							footTop.ZIndex = 1
+							footTop.Parent = footer
+							footer:GetPropertyChangedSignal("BackgroundColor3"):Connect(function() footTop.BackgroundColor3 = footer.BackgroundColor3 end)
 							local function footText(align, pos, size)
 								local t = Instance.new("TextLabel")
 								t.BackgroundTransparency = 1
@@ -79589,6 +79603,7 @@ end
 
 					-- hình tab Home
 					local homeFolder = themeTab.AddFolder("Hình tab Home", true)
+					pcall(function() homeFolder.SetVisible(false) end)
 					homeFolder.AddLabel("Hình hiện ở đầu tab Home. Để trống = hình mặc định KIT_CET.")
 					homeFolder.AddTextBox("ID / link / tên file hình Home", function(text)
 						cfg.misc.kchomeimg = text or ""
