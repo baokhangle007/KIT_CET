@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b21" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b22" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -4144,15 +4144,33 @@ end))
 					customImage = string.find(text, "://", 1, true) and text or ("rbxassetid://" .. text)
 				end
 			end
-			if customImage then
-				ImageLabel4.Image = customImage
-				ImageLabel4.ScaleType = Enum.ScaleType.Fit
+			local function applyButtonImage(img)
+				ImageLabel4.Image = img
+				ImageLabel4.ScaleType = Enum.ScaleType.Crop
 				-- Ảnh riêng thì cho to hết nút
 				ImageLabel4.Position = UDim2.new(0, 2, 0, 2)
 				ImageLabel4.Size = UDim2.new(1, -4, 1, -4)
-				local corner = Instance.new("UICorner")
-				corner.CornerRadius = UDim.new(0, 6)
-				corner.Parent = ImageLabel4
+				if not ImageLabel4:FindFirstChild("UICorner") then
+					local corner = Instance.new("UICorner")
+					corner.CornerRadius = UDim.new(0, 6)
+					corner.Parent = ImageLabel4
+				end
+			end
+			if customImage then
+				applyButtonImage(customImage)
+			else
+				-- KIT_CET: mặc định dùng hình mèo (giống tab Home), tải 1 lần từ GitHub rồi lưu trong máy
+				task.spawn(function()
+					pcall(function()
+						if not (getcustomasset and isfile and writefile) then return end
+						local fn = "kitcet_home_default2.png"
+						if not isfile(fn) then
+							local data = game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_home.png")
+							if type(data) == "string" and string.sub(data, 2, 4) == "PNG" then writefile(fn, data) end
+						end
+						if isfile(fn) then applyButtonImage(getcustomasset(fn)) end
+					end)
+				end)
 			end
 		end
 
