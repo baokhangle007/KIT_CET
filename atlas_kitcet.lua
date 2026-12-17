@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b70" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b71" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -49779,7 +49779,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					return bestPrecise.name, bestPrecise.v
 				end
 
-				if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+				if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) then -- KIT_CET: chỉ ăn smiley khi có đủ duped khác
 					for k, smileyEntry in pairs(tracked.dupedsmiley) do
 						if type(k) == "number" then
 							k = smileyEntry
@@ -49834,7 +49834,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 
-				if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+				if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường
 					for k, dupedtoken in pairs(tracked.dupedtokens) do
 						if type(k) == "number" then
 							k = dupedtoken
@@ -51218,7 +51218,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							return bestPrecise.name, bestPrecise.v
 						end
 
-						if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+						if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) then -- KIT_CET: chỉ ăn smiley khi có đủ duped khác
 							for k, smileyEntry in pairs(tracked.dupedsmiley) do
 								if type(k) == "number" then
 									k = smileyEntry
@@ -51273,7 +51273,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 						end
 
-						if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+						if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường
 							for k, dupedtoken in pairs(tracked.dupedtokens) do
 								if type(k) == "number" then
 									k = dupedtoken
@@ -52674,7 +52674,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				return bestPrecise.name, bestPrecise.v
 			end
 
-			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate or (state.kcSmileyGateOk and state.kcSmileyGateOk())) then -- KIT_CET: chỉ ăn smiley khi có đủ duped khác
 				for k, smileyEntry in pairs(tracked.dupedsmiley) do
 					if type(k) == "number" then
 						k = smileyEntry
@@ -52725,7 +52725,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 			end
 
-			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) and (opts.dupedtokensquest or not cfg.autofarm.kcsmileygate) then -- KIT_CET: bật "chỉ ăn smiley" thì không nhặt duped thường
 				for k, dupedtoken in pairs(tracked.dupedtokens) do
 					if type(k) == "number" then
 						k = dupedtoken
@@ -56093,7 +56093,11 @@ do
 				return nil
 			end
 		end
-		if not buffs.Bear and not options.rbc and not cfg.autofarm.betterlineups and not cfg.autofarm.smileyreqboosts and not (cfg.autofarm.gooundersmiley and options.gooquest) then
+		if cfg.autofarm.kcsmileygate and not state.kcSmileyGateOk() then
+			self.session = nil
+			return nil
+		end
+		if not buffs.Bear and not options.rbc and not cfg.autofarm.betterlineups and not cfg.autofarm.smileyreqboosts and not cfg.autofarm.kcsmileygate and not (cfg.autofarm.gooundersmiley and options.gooquest) then
 			self.session = nil
 			return nil
 		end
@@ -56157,6 +56161,21 @@ do
 		"Blue Boost", "Red Boost", "Precision", "Baby Love", "Balloon Aura", "Pop Star Aura",
 		"Scorching Star Aura", "Gummy Star Aura", "Guiding Star", "Tide Blessing", "Jelly Bean Sharing",
 	}
+	-- KIT_CET: đếm duped token khác (không tính smiley) trong field đang farm
+	state.kcSmileyGateOk = function()
+		local need = math.clamp(tonumber(cfg.autofarm.kcsmileymin) or 3, 1, 20)
+		local n = 0
+		for k, v in pairs(tracked.dupedtokens) do
+			local tok = type(k) == "number" and v or k
+			local ok, pos = pcall(function() return tok.Position end)
+			if ok and typeof(pos) == "Vector3" and (type(tok) == "table" or tok.Parent) then
+				local f = getFieldAt(pos - Vector3.new(0, 10, 0))
+				if not currentField or f == currentField then n += 1 end
+			end
+		end
+		return n >= need, n
+	end
+
 	function smiley:KcBoostsReady()
 		local want = cfg.autofarm.smileyboosts
 		if type(want) ~= "table" then return true end
@@ -76013,6 +76032,10 @@ do
 				-- KIT_CET: giống Atlas 1.2 - chỉ ăn smiley khi đang có đủ buff đã chọn
 				if cfg.autofarm.smileyboosts == nil then cfg.autofarm.smileyboosts = false end
 				farmFolder.AddSwitch("Require Boosts For Smiley", nil, "autofarm", "smileyreqboosts", { Tooltip = "Chỉ ăn smiley (duped smiley) khi đang có ĐỦ các buff chọn ở \"Configure Boosts\".\nChưa đủ thì farm bình thường, đủ buff mới quay lại ăn." })
+				if cfg.autofarm.kcsmileygate == nil then cfg.autofarm.kcsmileygate = true end
+				if cfg.autofarm.kcsmileymin == nil then cfg.autofarm.kcsmileymin = 3 end
+				farmFolder.AddSwitch("Chỉ ăn smiley khi có đủ duped khác", function(on) if on then pcall(watchDupedTokens, true) end end, "autofarm", "kcsmileygate", { Tooltip = "Bật: KHÔNG nhặt duped token thường, chỉ ăn smiley khi trong field đang có từ N duped token khác trở lên (N chỉnh ở thanh dưới).\nTắt: như cũ." })
+				farmFolder.AddSlider("Số duped token khác tối thiểu", nil, 1, 10, "autofarm", "kcsmileymin", { Left = true })
 				farmFolder.AddDropdown("Configure Boosts", state.smiley and state.smiley.KcBoostNames or { "Inspire", "Bear Morph" }, nil, nil, "autofarm", "smileyboosts", { Multiple = true })
 
 				controls["Farm Fires"] = farmFolder.AddSwitch("Farm Fires", function(n)
