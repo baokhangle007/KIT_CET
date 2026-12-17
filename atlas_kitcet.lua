@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b14" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b15" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -82567,6 +82567,9 @@ Are you sure you want to enable it?]])
 						saveConfig()
 						pcall(ui.Notify, "Vic Scout", roomName() ~= "" and ("Room: " .. roomName()) or "Không dùng room (mọi acc chung một nhóm)")
 					end, cfg.vicscout.room ~= "" and cfg.vicscout.room or nil, true, { Size = 200 })
+					if type(cfg.kchop) ~= "table" then cfg.kchop = {} end
+					if cfg.kchop.scoutsuper == nil then cfg.kchop.scoutsuper = true end
+					folder.AddSwitch("Scout tự bật Đồ họa thấp", nil, "kchop", "scoutsuper", { Tooltip = "Acc phụ chọn Scout (Vic hoặc Sprout) thì tự bật Đồ họa thấp cho đỡ tốn máy khi treo nhiều acc." })
 					folder.AddSwitch("Báo qua mạng (khác máy, không cần Discord)", function(v)
 						if v and #roomName() < 4 then
 							pcall(ui.Notify, "Vic Scout", "Đặt tên room ít nhất 4 ký tự (nên dài, khó đoán) rồi bật lại.")
@@ -83192,16 +83195,7 @@ Are you sure you want to enable it?]])
 					local tip = solo.AddLabel("Có autoexec rồi cũng không sao: script chỉ chạy 1 bản mỗi server.")
 					pcall(function() tip.TextWrapped = true; tip.Size = UDim2.new(1, 0, 0, 30) end)
 
-					-- Nhiều acc: alt dò, acc chính vào
-					local team = tab.AddFolder("Hop nhiều acc (alt dò, main vào)", true)
-					mirrorRole(team, "Vic Scout", function() return cfg.vicscout and cfg.vicscout.role or "Off" end, state.kitcetScoutSetRole)
-					mirrorRole(team, "Sprout Scout", function() return cfg.sproutscout and cfg.sproutscout.role or "Off" end, state.kitcetSproutSetRole)
-					if type(cfg.kchop) == "table" then
-						if cfg.kchop.scoutsuper == nil then cfg.kchop.scoutsuper = true end
-						team.AddSwitch("Scout tự bật Super Anti Lag", nil, "kchop", "scoutsuper", { Tooltip = "Acc phụ chọn Scout thì tự bật Super Anti Lag (đỡ tốn máy khi treo nhiều acc)." })
-					end
-					local teamTip = team.AddLabel("Acc phụ chọn Scout, acc chính chọn Main. Cùng máy báo qua file, khác máy cần Discord Control. Đừng để 1 acc phụ Scout cả 2.")
-					pcall(function() teamTip.TextWrapped = true; teamTip.Size = UDim2.new(1, 0, 0, 44) end)
+					-- (KIT_CET: đã bỏ mục "Hop nhiều acc" - Vic Scout / Sprout Scout nằm sẵn ở tab Hop)
 
 					-- Báo cáo
 					local reportFolder = tab.AddFolder("Báo cáo Hop", true)
