@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b3" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b4" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -3579,7 +3579,7 @@ end))
 		Frame8.Name = "Dropdown"
 		Frame8.BackgroundTransparency = 1
 		Frame8.BorderSizePixel = 0
-		Frame8.Size = UDim2.new(0, 200, 0, 20)
+		Frame8.Size = _G.KitcetModernUI and UDim2.new(1, -20, 0, 20) or UDim2.new(0, 200, 0, 20)
 		uiParts.dropdown = Frame8
 		local TextButton3 = Instance.new("TextButton")
 		TextButton3.AutoButtonColor = false
@@ -3638,7 +3638,7 @@ end))
 		Frame8.Name = "Slider"
 		Frame8.BackgroundColor3 = color_4
 		Frame8.BorderSizePixel = 0
-		Frame8.Size = UDim2.new(1, -15, 0, 20)
+		Frame8.Size = _G.KitcetModernUI and UDim2.new(1, -20, 0, 20) or UDim2.new(1, -15, 0, 20)
 		uiParts.slider = Frame8
 		local UICorner5 = Instance.new("UICorner")
 		UICorner5.Name = "UICorner"
@@ -3655,6 +3655,7 @@ end))
 		Frame9.BorderSizePixel = 0
 		Frame9.Size = UDim2.new(0, 0, 0, 20)
 		Frame9.Parent = Frame8
+		if _G.KitcetModernUI then Frame9.BackgroundColor3 = uicolor; Frame9.BackgroundTransparency = 0.45 end
 		local UICorner6 = Instance.new("UICorner")
 		UICorner6.Name = "UICorner"
 		UICorner6.CornerRadius = UDim.new(0, _G.KitcetModernUI and 8 or 4)
@@ -4778,7 +4779,7 @@ end))
 				local dropdownApi = {}
 				local clone5 = uiParts.dropdown:Clone()
 
-				if not (not options or not options.Width) then
+				if not (not options or not options.Width) and not _G.KitcetModernUI then
 					clone5.Size = UDim2.new(0, options.Width, 0, 20)
 				end
 
@@ -4937,7 +4938,7 @@ end))
 
 							isOpen = false
 							objects.CanvasSize = UDim2.new()
-							TweenService:Create(clone5, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = UDim2.new(0, options and options.Width or 200, 0, 20) }):Play()
+							TweenService:Create(clone5, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = _G.KitcetModernUI and UDim2.new(1, -20, 0, 20) or UDim2.new(0, options and options.Width or 200, 0, 20) }):Play()
 							TweenService:Create(indicator, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Rotation = isOpen and 90 or -90 }):Play()
 
 							if not isOpen then
@@ -5069,7 +5070,7 @@ end))
 							end
 						end
 
-						TweenService:Create(clone5, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = UDim2.new(0, options and options.Width or 200, 0, contentHeight + 20) }):Play()
+						TweenService:Create(clone5, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = _G.KitcetModernUI and UDim2.new(1, -20, 0, contentHeight + 20) or UDim2.new(0, options and options.Width or 200, 0, contentHeight + 20) }):Play()
 						TweenService:Create(indicator, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Rotation = isOpen and 90 or -90 }):Play()
 
 						if not isOpen then
@@ -5309,6 +5310,7 @@ end))
 				sliderApi.Set = function(newValue)
 					local maxWidth = isDesktop and twoColumn and ImageLabel.AbsoluteSize.X * 0.5 - 47 - 5 - 10 - 15
 					maxWidth = maxWidth or ImageLabel.AbsoluteSize.X - 95 - 5 - 10 - 15
+					if _G.KitcetModernUI and clone5.AbsoluteSize.X > 0 then maxWidth = clone5.AbsoluteSize.X end
 					local clampedValue = math.clamp(tonumber(newValue) or 0, minValue, maxValue)
 					TweenService:Create(indicator, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = UDim2.new(0, (clampedValue - minValue) / (maxValue - minValue) * maxWidth, 0, 20) }):Play()
 					local text = decimal and math.round(clampedValue * 10) / 10 or math.floor(clampedValue)
