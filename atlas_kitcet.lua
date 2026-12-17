@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b10" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b11" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -4175,6 +4175,12 @@ end))
 				ImageLabel.ClipsDescendants = true
 				ImageLabel.Size = windowExpanded and UDim2.new(0, vector22.X, 0, vector22.Y) or UDim2.new(0, vector22.X, 0, 25)
 				indicator.Rotation = windowExpanded and 90 or 180
+				-- KIT_CET: thu nhỏ thì ẩn hẳn nội dung (khung tab có chiều cao âm sẽ lộ ra dưới thanh tiêu đề)
+				for _, child in ipairs(ImageLabel:GetChildren()) do
+					if child.Name == "Tab" or child.Name == "TabButtons" or child.Name == "KitcetBg" then
+						child.Visible = windowExpanded
+					end
+				end
 			end)
 			if logger and logger.log then logger.log("Window", windowExpanded and "expanded" or "collapsed", ok and "" or tostring(err)) end
 		end
@@ -4499,6 +4505,8 @@ end))
 				end
 				TweenService:Create(clone, TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { BackgroundTransparency = _G.KitcetModernUI and 0.05 or 0.85 }):Play()
 				ScrollingFrame2.Parent = ImageLabel
+				ScrollingFrame2.Visible = tabVisible
+				if ScrollingFrame3 then ScrollingFrame3.Visible = tabVisible end
 				activeTabButton = clone
 				activeTabFrame = ScrollingFrame2
 				activeTabFrame2 = nil
