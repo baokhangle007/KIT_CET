@@ -1,4 +1,5 @@
-_G.KitcetVersion = "1.0.2" -- KIT_CET: số phiên bản dạng 1.0.x, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
+_G.KitcetBuild = "b1" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -15,7 +16,7 @@ end
 _G.KitcetReloadCode = function(url)
 	return 'if _G.KitcetQueuedRun or _G.loading or _G.atlas then return end _G.KitcetQueuedRun=true local U="' .. url .. '" local C="kitcet_cache.lua" local s,f '
 		.. 'pcall(function() if isfile and isfile(C) and isfile(C..".t") and os.time()-(tonumber(readfile(C..".t")) or 0)<1800 then s=readfile(C) end end) '
-		.. 'if s then pcall(function() local v=game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/version.txt") v=type(v)=="string" and v:match("%d+%.%d+[%d%.]*") if v and not s:sub(1,80):find(\'"\'..v..\'"\',1,true) then s=nil end end) end '
+		.. 'if s then pcall(function() local v=game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/version.txt") v=type(v)=="string" and v:match("b%d+") if v and not s:sub(1,300):find(\'"\'..v..\'"\',1,true) then s=nil end end) end '
 		.. 'if s then f=loadstring(s) end '
 		.. 'if not f then for i=1,5 do local ok,r=pcall(game.HttpGet,game,U) '
 		.. 'if ok and type(r)=="string" then f=loadstring(r) if f then pcall(writefile,C,r) pcall(writefile,C..".t",tostring(os.time())) break end end '
