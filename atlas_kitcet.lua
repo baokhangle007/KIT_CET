@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b27" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b28" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -82488,7 +82488,7 @@ Are you sure you want to enable it?]])
 
 					-- Báo khi repo GitHub có bản mới hơn bản đang chạy
 					local API = "https://api.github.com/repos/baokhangle007/KIT_CET/commits?path=atlas_kitcet.lua&per_page=1"
-					local updLabel = folder.AddLabel("Phiên bản: " .. (_G.KitcetVersion or "?"))
+					local updLabel = folder.AddLabel("Phiên bản: " .. (_G.KitcetVersion or "?") .. " (" .. tostring(_G.KitcetBuild or "?") .. ")")
 					-- Dùng chung kết quả cho mọi acc trên máy, 10 phút mới hỏi GitHub 1 lần
 					-- (GitHub chỉ cho 60 lần/giờ; acc Scout nhảy server liên tục sẽ hết lượt)
 					local SHA_FILE = "kitcet_sha.json"
@@ -82543,7 +82543,7 @@ Are you sure you want to enable it?]])
 					threads:Cancel("kitcet_update")
 					threads:Add("kitcet_update", function()
 						local startSha = latestSha()
-						pcall(function() updLabel.Text = "Phiên bản: " .. (_G.KitcetVersion or "?") .. (startSha and (" (" .. string.sub(startSha, 1, 7) .. ")") or "") end)
+						pcall(function() updLabel.Text = "Phiên bản: " .. (_G.KitcetVersion or "?") .. " " .. tostring(_G.KitcetBuild or "") .. (startSha and (" (" .. string.sub(startSha, 1, 7) .. ")") or "") end)
 						local notified = false
 						while cfg do
 							for _ = 1, 60 do
