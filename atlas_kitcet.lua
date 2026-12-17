@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b42" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b43" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -64025,6 +64025,22 @@ do
 					exitTo = 1
 					break
 				end
+			end
+
+			-- KIT_CET: đánh không chết (hết 30 giây, bị quái giết, bị đẩy ra khỏi field) thì nghỉ một lúc rồi mới quay lại,
+			-- tránh cảnh acc ít ong cứ chạy tới chạy lui đánh Spider/Werewolf... mãi không xong
+			if v137 < v138 then
+				state.kcMobFail = state.kcMobFail or {}
+				local failCount = (state.kcMobFail[spawner.Name] or 0) + 1
+				state.kcMobFail[spawner.Name] = failCount
+				local restSec = math.min(300 * 2 ^ (failCount - 1), 1800)
+				setTimer(spawner.Name, os.time() + restSec)
+				if v135 then
+					setTimer(v135.Name, os.time() + restSec)
+				end
+				logger.warn("Chưa giết được " .. table.concat(v142, ", ") .. " (lần " .. failCount .. "), đi farm " .. math.floor(restSec / 60) .. " phút rồi thử lại")
+			elseif state.kcMobFail then
+				state.kcMobFail[spawner.Name] = nil
 			end
 
 			if exitTo ~= 1 then
