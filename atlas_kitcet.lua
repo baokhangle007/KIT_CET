@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b55" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b56" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -66953,6 +66953,9 @@ do
 									return
 								end
 							end
+							-- KIT_CET: như Atlas gốc, nhiệm vụ đánh quái chưa xong (quái chưa hồi) thì dừng lượt quest ở đây và quay lại farm.
+							-- Trước đây (b54) chạy tiếp sang nhiệm vụ khác -> nhân vật bị kéo qua lại giữa các field (đi lung tung).
+							return
 						end
 
 						if v134.Type == "Feed" then
