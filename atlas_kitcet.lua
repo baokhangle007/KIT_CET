@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b40" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b41" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -81123,7 +81123,9 @@ Are you sure you want to enable it?]])
 					altFolder.AddLabel("⚠ TEST: phần này đang thử nghiệm, chưa kiểm tra kỹ trong game. Gặp lỗi thì chụp Console gửi lại.")
 					altFolder.AddLabel("Bật trên acc phụ: script tự bật Autofarm (farm + nộp mật), Auto Sprinkler, Auto Dig, Auto Progression (mua đồ, trứng, ô tổ, nhập code) và Auto Quest.\nNên chọn Target Build ở tab Progression trước.")
 					statusLabel = altFolder.AddLabel("Trạng thái: TẮT")
+					local altSwitchReady = false
 					altFolder.AddSwitch("Bật chế độ Acc phụ", function(v)
+						if not altSwitchReady then return end -- lúc tải config: không tự bật lại các chức năng
 						if v then
 							task.spawn(function()
 								apply(true)
@@ -81133,6 +81135,7 @@ Are you sure you want to enable it?]])
 							pcall(function() statusLabel.Text = "Trạng thái: TẮT (các chức năng đã bật vẫn giữ, tắt tay nếu muốn)" end)
 						end
 					end, "kcalt", "enabled")
+					altSwitchReady = true
 					altFolder.AddDropdown("Field khi chưa chọn field", { "Dandelion Field", "Sunflower Field", "Mushroom Field", "Blue Flower Field", "Clover Field", "Bamboo Field", "Spider Field", "Strawberry Field", "Pineapple Patch", "Pine Tree Forest" }, false, nil, "kcalt", "field")
 					altFolder.AddSwitch("Làm quest", nil, "kcalt", "quest", { Tooltip = "Bật Auto Quest cùng lúc. Tắt nếu chỉ muốn farm và mua đồ." })
 					altFolder.AddSwitch("Tự chọn sẵn đồ + nhiệm vụ", nil, "kcalt", "preset", { Tooltip = "Lần đầu bật chế độ Acc phụ: chọn Target Build = KIT_CET (danh sách đồ bên dưới),\nbật nhiệm vụ của mọi NPC (Black/Brown/Mother/Panda/Science/Dapper/Polar Bear, Onett, Spirit, Bucko, Riley, Honey Bee),\ncho bee ăn + lên cấp, bật Auto Rejoin. Chỉ chọn 1 lần, bạn sửa lại vẫn được giữ." })
@@ -81421,18 +81424,15 @@ Are you sure you want to enable it?]])
 						end
 					end)
 					altFolder.AddSwitch("Bật tất cả giảm lag khi bật", nil, "kcalt", "lowgfx", { Tooltip = "Khi bật chế độ Acc phụ thì bấm luôn nút \"Bật tất cả giảm lag\" ở tab Anti Lag. Hợp khi chạy nhiều acc một máy." })
-					-- Giữ các chức năng luôn bật (sau rejoin, sau khi lỡ tắt)
+					-- KIT_CET: không tự bật lại nữa (trước đây cứ 30 giây / mỗi lần chạy script lại bật lại farm, quest... dù bạn đã tắt tay).
+					-- Chế độ Acc phụ chỉ bật các chức năng 1 lần lúc bạn gạt công tắc; cài đặt được lưu nên lần sau vẫn giữ nguyên.
 					task.spawn(function()
 						task.wait(8)
-						local first = true
-						while cfg and state do
-							if altCfg.enabled and not state.stop then
-								pcall(apply, first)
-								if first and altCfg.lowgfx and state.kcMaxLag then pcall(state.kcMaxLag) end
-								first = false
+						pcall(function()
+							if altCfg.enabled and statusLabel then
+								statusLabel.Text = "Trạng thái: BẬT (đã bật sẵn các chức năng, không tự bật lại)"
 							end
-							task.wait(30)
-						end
+						end)
 					end)
 				end kitcetAltInit() end
 
