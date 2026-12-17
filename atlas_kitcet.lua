@@ -1,4 +1,4 @@
-_G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản dạng 1.0.x, tăng dần mỗi lần cập nhật
+_G.KitcetVersion = "1.0.2" -- KIT_CET: số phiên bản dạng 1.0.x, tăng dần mỗi lần cập nhật
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -80339,7 +80339,7 @@ Are you sure you want to enable it?]])
 					end))
 					superLagApplyFocus()
 
-					ui.Notify("Giảm Lag tối đa", "Đã bật giảm lag + RAM tối đa.\nVẫn thấy game (đồ hoạ thấp, vật ở xa bị ẩn).\nRời cửa sổ Roblox thì tự tắt hình + hạ FPS.")
+					ui.Notify("Đồ họa thấp", "Đã bật giảm lag + RAM tối đa.\nVẫn thấy game (đồ hoạ thấp, vật ở xa bị ẩn).\nRời cửa sổ Roblox thì tự tắt hình + hạ FPS.")
 				end
 
 				local function superLagDisable()
@@ -80357,10 +80357,10 @@ Are you sure you want to enable it?]])
 					end
 					if setfpscap then pcall(setfpscap, superLag.oldfps or 60) end
 					pcall(function() RunService:Set3dRenderingEnabled(not cfg.antilag.norender) end)
-					ui.Notify("Giảm Lag tối đa", "Đã tắt. Những thứ đã xoá sẽ quay lại khi rejoin.")
+					ui.Notify("Đồ họa thấp", "Đã tắt. Những thứ đã xoá sẽ quay lại khi rejoin.")
 				end
 
-				controls["Super Anti Lag"] = antiLagFolder.AddSwitch("Giảm Lag tối đa", function(enabled)
+				controls["Super Anti Lag"] = antiLagFolder.AddSwitch("Đồ họa thấp", function(enabled)
 					if enabled then
 						task.spawn(superLagEnable)
 					else
