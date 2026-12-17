@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b52" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b53" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -48258,10 +48258,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 													nearestOverlap = { d = distance, v = item }
 												end
 											end
-											-- KIT_CET: so sánh đặt đúng chỗ (trước đây dùng biến sai tên nên không bao giờ chạy)
-											if nearestNew and nearestOverlap and nearestNew.d < nearestOverlap.d then
-												items = group
-											end
+											-- KIT_CET: giữ đúng như Atlas gốc (không đổi nhóm mark khi bằng số lượng)
 										end
 									else
 										items = group
