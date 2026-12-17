@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b15" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b16" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -82553,7 +82553,8 @@ Are you sure you want to enable it?]])
 						end
 					end
 
-					local folder = (controls.hop or controls.combat).AddFolder("Vic Scout", true)
+					local folder = (controls.hop or controls.combat).AddFolder("Vicious Hop", true)
+					state.kcVicHopFolder = folder
 					scout.dropdown = folder.AddDropdown("Vai trò", { names.Off, names.Scout, names.Main }, nil, function(value)
 						local role = back[value] or "Off"
 						if role ~= cfg.vicscout.role then state.kitcetScoutSetRole(role) end
@@ -82868,7 +82869,8 @@ Are you sure you want to enable it?]])
 						end
 					end
 
-					local folder = (controls.hop or controls.farming).AddFolder("Sprout Scout", true)
+					local folder = (controls.hop or controls.farming).AddFolder("Sprout Hop", true)
+					state.kcSproutHopFolder = folder
 					sc.dropdown = folder.AddDropdown("Vai trò Sprout", { names.Off, names.Scout, names.Main }, nil, function(value)
 						local role = back[value] or "Off"
 						if role ~= ss.role then state.kitcetSproutSetRole(role) end
@@ -83183,17 +83185,16 @@ Are you sure you want to enable it?]])
 						return api
 					end
 
-					-- 1 acc tự nhảy
-					local solo = tab.AddFolder("Hop 1 acc (tự dò, tự làm)")
-					mirrorSwitch(solo, "Vicious Server Hop", "Vicious Server Hop", function() return cfg.combat.vicioushop == true end)
-					local vicLabel = solo.AddLabel("Vicious Hop: tắt")
-					mirrorSwitch(solo, "Sprout Server Hop", "Sprout Server Hop", function() return cfg.sprouts.hop == true end)
-					local sproutLabel = solo.AddLabel("Sprout Hop: tắt")
+					-- KIT_CET: bỏ mục "Hop 1 acc"; nút tự nhảy 1 acc nằm trong mục Vicious Hop / Sprout Hop
+					local vicFolder = state.kcVicHopFolder or tab.AddFolder("Vicious Hop", true)
+					local sproutFolder = state.kcSproutHopFolder or tab.AddFolder("Sprout Hop", true)
+					mirrorSwitch(vicFolder, "Vicious Server Hop (1 acc tự dò)", "Vicious Server Hop", function() return cfg.combat.vicioushop == true end)
+					local vicLabel = vicFolder.AddLabel("Vicious Hop: tắt")
+					mirrorSwitch(sproutFolder, "Sprout Server Hop (1 acc tự dò)", "Sprout Server Hop", function() return cfg.sprouts.hop == true end)
+					local sproutLabel = sproutFolder.AddLabel("Sprout Hop: tắt")
 					if type(cfg.kchop) == "table" then
-						solo.AddSwitch("Tự chạy lại sau khi nhảy", nil, "kchop", "autoreload", { Tooltip = "Mỗi lần Vicious/Sprout Server Hop nhảy server, tự xếp lịch chạy lại KIT_CET\n(dùng bản lưu trong máy), không cần autoexec." })
+						vicFolder.AddSwitch("Tự chạy lại sau khi nhảy", nil, "kchop", "autoreload", { Tooltip = "Mỗi lần nhảy server (Vicious/Sprout Hop, Scout, Main), tự xếp lịch chạy lại KIT_CET.\nCó autoexec rồi cũng không sao: script chỉ chạy 1 bản mỗi server." })
 					end
-					local tip = solo.AddLabel("Có autoexec rồi cũng không sao: script chỉ chạy 1 bản mỗi server.")
-					pcall(function() tip.TextWrapped = true; tip.Size = UDim2.new(1, 0, 0, 30) end)
 
 					-- (KIT_CET: đã bỏ mục "Hop nhiều acc" - Vic Scout / Sprout Scout nằm sẵn ở tab Hop)
 
