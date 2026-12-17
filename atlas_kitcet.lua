@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b6" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b7" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -3385,7 +3385,7 @@ end))
 	Frame4.Name = "Folder"
 	Frame4.BackgroundTransparency = 1
 	Frame4.BorderSizePixel = 0
-	Frame4.Size = UDim2.new(1, 0, 0, 23)
+	Frame4.Size = UDim2.new(1, 0, 0, _G.KitcetModernUI and 32 or 23)
 	uiParts.folder = Frame4
 	local TextButton2 = Instance.new("TextButton")
 	TextButton2.AutoButtonColor = false
@@ -3395,7 +3395,7 @@ end))
 	TextButton2.TextColor3 = Color3.new(0.784314, 0.784314, 0.784314)
 	TextButton2.TextSize = 13
 	TextButton2.TextXAlignment = Enum.TextXAlignment.Left
-	TextButton2.Size = UDim2.new(1, 0, 0, 23)
+	TextButton2.Size = UDim2.new(1, 0, 0, _G.KitcetModernUI and 32 or 23)
 	TextButton2.Parent = Frame4
 	local UICorner3 = Instance.new("UICorner")
 	UICorner3.Name = "UICorner"
@@ -3410,9 +3410,14 @@ end))
 	ImageLabel3.Size = UDim2.new(0, 20, 0, 20)
 	ImageLabel3.Parent = TextButton2
 	if _G.KitcetModernUI then -- KIT_CET: tiêu đề mục trong suốt, chữ to rõ
-		TextButton2.BackgroundTransparency = 1
-		TextButton2.TextSize = 12
-		TextButton2.TextColor3 = Color3.fromRGB(150, 160, 182)
+		TextButton2.BackgroundTransparency = 0 -- KIT_CET: tiêu đề mục là một ô bo tròn bấm được
+		TextButton2.BackgroundColor3 = Color3.fromRGB(28, 36, 54)
+		TextButton2.TextSize = 13
+		TextButton2.TextColor3 = Color3.fromRGB(226, 232, 242)
+		local headerPad = Instance.new("UIPadding")
+		headerPad.PaddingLeft = UDim.new(0, 6)
+		headerPad.Parent = TextButton2
+		ImageLabel3.Position = UDim2.new(1, -30, 0.5, -10)
 	end
 	uiParts.kcChevron = function(img)
 		if not (_G.KitcetModernUI and img and img:IsA("GuiObject")) or img:GetAttribute("KcChevron") then return end
@@ -3454,8 +3459,8 @@ end))
 	end
 	Frame5.BorderSizePixel = 0
 	Frame5.ClipsDescendants = true
-	Frame5.Position = UDim2.new(0, 0, 0, 21)
-	Frame5.Size = UDim2.new(1, 0, 1, -21)
+	Frame5.Position = UDim2.new(0, 0, 0, _G.KitcetModernUI and 34 or 21)
+	Frame5.Size = UDim2.new(1, 0, 1, _G.KitcetModernUI and -34 or -21)
 	Frame5.Parent = Frame4
 	local UICorner4 = Instance.new("UICorner")
 	UICorner4.Name = "UICorner"
@@ -3478,6 +3483,7 @@ end))
 	Frame6.Size = UDim2.new(1, 0, 0, 5)
 	Frame6.Parent = Frame4
 	Frame6.Visible = false
+	if _G.KitcetModernUI then Frame6.BackgroundTransparency = 1 end
 	local Frame7 = Instance.new("Frame")
 	Frame7.Name = "HorizontalAlignment"
 	Frame7.BackgroundTransparency = 1
@@ -5681,7 +5687,7 @@ end))
 				if not (not v80 or isDesktop) then
 					return
 				end
-				local measuredHeight = 37
+				local measuredHeight = _G.KitcetModernUI and 50 or 37
 
 				for _, child in ipairs(box:GetChildren()) do
 					if child.ClassName ~= "UIPadding" then
@@ -5703,7 +5709,7 @@ end))
 				box.BackgroundTransparency = (visible2 and not _G.KitcetModernUI) and 0.96 or 1
 				box.ClipsDescendants = not visible2
 				v76 = visible2
-				TweenService:Create(clone4, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = visible2 and UDim2.new(1, 0, 0, measuredHeight) or UDim2.new(1, 0, 0, 23) }):Play()
+				TweenService:Create(clone4, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = visible2 and UDim2.new(1, 0, 0, measuredHeight) or UDim2.new(1, 0, 0, _G.KitcetModernUI and 32 or 23) }):Play()
 				TweenService:Create(textButton.Indicator, TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Rotation = visible2 and 90 or 180 }):Play()
 			end
 
@@ -5713,7 +5719,7 @@ end))
 						k.Toggle(false)
 					end
 
-					local measuredHeight = 37
+					local measuredHeight = _G.KitcetModernUI and 50 or 37
 
 					for _, child in ipairs(box:GetChildren()) do
 						if child.ClassName ~= "UIPadding" then
@@ -5732,7 +5738,7 @@ end))
 					end
 
 					v79 = measuredHeight
-					TweenService:Create(clone4, TweenInfo.new(0, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = v76 and UDim2.new(1, 0, 0, measuredHeight) or UDim2.new(1,0,0,23) }):Play()
+					TweenService:Create(clone4, TweenInfo.new(0, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = v76 and UDim2.new(1, 0, 0, measuredHeight) or UDim2.new(1, 0, 0, _G.KitcetModernUI and 32 or 23) }):Play()
 				end
 			end
 
