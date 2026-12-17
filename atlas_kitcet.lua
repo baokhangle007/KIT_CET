@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b17" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b18" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -82553,7 +82553,7 @@ Are you sure you want to enable it?]])
 						end
 					end
 
-					local folder = (controls.hop or controls.combat).AddFolder("Vicious Hop", true)
+					local folder = (controls.hop or controls.combat).AddFolder("Vicious Hop", false)
 					state.kcVicHopFolder = folder
 					scout.dropdown = folder.AddDropdown("Vai trò", { names.Off, names.Scout, names.Main }, nil, function(value)
 						local role = back[value] or "Off"
@@ -83199,7 +83199,7 @@ Are you sure you want to enable it?]])
 					-- (KIT_CET: đã bỏ mục "Hop nhiều acc" - Vic Scout / Sprout Scout nằm sẵn ở tab Hop)
 
 					-- Báo cáo
-					local reportFolder = tab.AddFolder("Báo cáo Hop", true)
+					local reportFolder = tab.AddFolder("Báo cáo Hop", false)
 					if type(cfg.kchop) == "table" then
 						reportFolder.AddSwitch("Báo cáo Hop mỗi giờ", nil, "kchop", "enabled")
 						reportFolder.AddSlider("Báo cáo mỗi (phút)", nil, 15, 180, "kchop", "interval", { Left = true })
