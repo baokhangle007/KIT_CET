@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.0.1" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b22" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b23" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (tắt bằng file kitcet_classic.txt trong workspace)
 _G.KitcetModernUI = true
 pcall(function() if isfile and isfile("kitcet_classic.txt") then _G.KitcetModernUI = false end end)
@@ -80662,7 +80662,7 @@ Are you sure you want to enable it?]])
 						return e and e.api
 					end
 					local function on(name) local c = findCtl(name) if c then pcall(c.Set, true) end end
-					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Precise Targets", "Hide Marks", "Hide Bees", "Destroy Balloons", "Destroy Textures", "Destroy Decorations", "Super Anti Lag", "Super Remove Flowers", "Đồ họa siêu thấp", "Tắt âm thanh", "Xoá hết hiệu ứng" }) do
+					for _, name in ipairs({ "Anti Lag", "Hide Particles", "Hide Precise Targets", "Hide Marks", "Hide Bees", "Destroy Balloons", "Destroy Textures", "Super Anti Lag", "Super Remove Flowers", "Đồ họa siêu thấp", "Tắt âm thanh", "Xoá hết hiệu ứng" }) do
 						on(name)
 						task.wait()
 					end
@@ -80675,6 +80675,42 @@ Are you sure you want to enable it?]])
 				antiLagFolder.AddSlider("FPS khi rời cửa sổ Roblox", function() superLagApplyFocus() end, 3, 30, "antilag", "superbgfps", { Left = true })
 				antiLagFolder.AddSlider("Tự bật khi RAM quá (MB, 0 = tắt)", nil, 0, 6000, "antilag", "superautoram", { Left = true })
 				state.kcMaxLag = maxLagFn
+
+				-- KIT_CET: chống rơi xuống dưới map (giảm lag xoá mất sàn, lỗi tween...): kéo về chỗ đứng an toàn gần nhất
+				task.spawn(function()
+					local lastSafe, fallStart = nil, nil
+					while cfg and state do
+						task.wait(0.5)
+						pcall(function()
+							local char = localPlayer.Character
+							local hum = char and char:FindFirstChildOfClass("Humanoid")
+							local root = char and char:FindFirstChild("HumanoidRootPart")
+							if not (hum and root) or hum.Health <= 0 then fallStart = nil return end
+							if hum.FloorMaterial ~= Enum.Material.Air and not root.Anchored then
+								lastSafe = root.CFrame
+								fallStart = nil
+								return
+							end
+							if root.Anchored or state.fasttween then fallStart = nil return end
+							local vy = root.AssemblyLinearVelocity.Y
+							if vy < -60 then
+								fallStart = fallStart or os.clock()
+							else
+								fallStart = nil
+							end
+							-- rơi tự do liên tục > 3.5 giây = đã rơi rất sâu (rơi từ đỉnh núi chỉ ~1.5 giây)
+							if fallStart and os.clock() - fallStart > 3.5 then
+								local target = lastSafe or (localPlayer.SpawnPos and localPlayer.SpawnPos.Value) or nil
+								if target then
+									root.AssemblyLinearVelocity = Vector3.zero
+									root.CFrame = target + Vector3.new(0, 4, 0)
+									logger.warn("Chống rơi: nhân vật rơi xuống dưới map, kéo về chỗ an toàn")
+								end
+								fallStart = nil
+							end
+						end)
+					end
+				end)
 
 				-- KIT_CET: tab Auto Alt (acc phụ tự farm + tự lên đồ)
 				do local function kitcetAltInit()
