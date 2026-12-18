@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g21" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g22" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -64198,7 +64198,11 @@ do
 			setField(cactusField.Name)
 			logger.log("Killing", table.concat(v142, ", "))
 
-			while getFieldAt(getRootPart().Position) ~= currentField and os.clock() - now < 30 do
+			-- KIT_CET: trước đây chỉ cho 30 giây để tới field có quái (quest Polar Bear: Mantis, Spider, Ladybug...).
+			-- Đường xa / đi bộ chậm -> chưa tới đã bỏ, quay về field farm, lượt sau lại đi -> bay qua rồi quay về mãi.
+			-- Giờ thời gian tối đa tính theo quãng đường (30-120 giây).
+			local kcTravelLimit = math.clamp(20 + distanceTo(cactusField.Position, true) / math.max(getHumanoid().WalkSpeed, 16) * 2.5, 30, 120)
+			while getFieldAt(getRootPart().Position) ~= currentField and os.clock() - now < kcTravelLimit do
 				if not RunService.Heartbeat:Wait() then
 					break
 				end
@@ -64208,6 +64212,19 @@ do
 					task.wait()
 					logger.warn(result)
 				end
+			end
+
+			if getFieldAt(getRootPart().Position) ~= currentField then
+				-- vẫn không tới được: nghỉ 3 phút cho quái này rồi mới thử lại, không chạy đi chạy về liên tục
+				setTimer(spawner.Name, os.time() + 180)
+				if v135 then
+					setTimer(v135.Name, os.time() + 180)
+				end
+				for _, v143 in pairs({ spawner, v135 }) do
+					threads:Cancel(v143.Name)
+				end
+				logger.warn("Không tới được " .. cactusField.Name .. " để đánh " .. table.concat(v142, ", ") .. " (" .. math.floor(os.clock() - now) .. " giây), 3 phút nữa thử lại")
+				return
 			end
 
 			local now2 = os.clock()
