@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g16" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g17" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -9891,7 +9891,10 @@ do
 				input.pressKey(Enum.KeyCode.LeftShift)
 			end
 
-			if cfg.vars.movement ~= "Tween" then
+			-- KIT_CET: đi bộ tới field này đã hỏng 2 lần liền (vd đường Red Cannon tới Pineapple Patch) -> bay thẳng (Tween),
+			-- trước đây Auto Quest cứ thử lại đường cũ mỗi 5 giây -> bay đi rồi bay về mãi
+			state.kcFieldFails = state.kcFieldFails or {}
+			if cfg.vars.movement ~= "Tween" and (state.kcFieldFails[currentFieldName] or 0) < 2 then
 				travelTo(position + Vector3.new(0, 0, currentFieldName == "Coconut Field" and -10 or 0), currentFieldName)
 			else
 				tweenTo(position + Vector3.new(0, (currentFieldName == "Coconut Field" or currentFieldName == "Stump Field") and 16 or 9, currentFieldName == "Coconut Field" and -10 or 0))
@@ -9901,8 +9904,14 @@ do
 				local field = getFieldAt(getRootPart().Position)
 				logger.warn("Failed to move to", currentFieldName)
 				logger.warn("Player field", field and field.Name or "nil")
+				state.kcFieldFails = state.kcFieldFails or {}
+				state.kcFieldFails[currentFieldName] = (state.kcFieldFails[currentFieldName] or 0) + 1
+				if state.kcFieldFails[currentFieldName] == 2 and cfg.vars.movement ~= "Tween" then
+					logger.warn("Đi bộ tới " .. tostring(currentFieldName) .. " hỏng 2 lần, lần sau bay thẳng (Tween) vào field")
+				end
 				error("return", 0)
 			else
+				if state.kcFieldFails then state.kcFieldFails[currentFieldName] = nil end
 				state.stopface = nil
 			end
 		end
