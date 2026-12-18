@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g24" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g25" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -578,6 +578,7 @@ local cfg = {
 		kcrobostick = true,
 		kcroborange = 25,
 		kcroboconvert = true,
+		kcrobotween = false,
 		bqbuy = false,
 		bqbuyconf = false,
 		dapperslots = 5,
@@ -74716,8 +74717,39 @@ end
 	-- KIT_CET: Alt Robo - acc phụ bỏ qua MỌI việc khác (quest, quái, puff, sprout, đồ chơi, planter...),
 	-- chỉ theo acc main tới field của main và farm ở đó (đứng gần main) để buff field cho main.
 	-- Không sửa cài đặt nào: tắt Alt Robo là mọi thứ chạy lại như cũ.
+	-- KIT_CET: theo dõi acc main mỗi 0.25 giây. Trước đây chỉ kiểm tra sau mỗi bước farm (đi nhặt token, nộp mật...)
+	-- nên main qua field mới một lúc acc phụ mới đi. Giờ thấy main đổi field là ngắt bước farm, đi ngay.
+	state.kcRoboWatch = function()
+		while task.wait(0.25) do
+			if not cfg or not cfg.misc or not cfg.misc.kcrobo then
+				break
+			end
+			local mainName = tostring(cfg.misc.kcrobomain or "None")
+			local mainPlr = mainName ~= "None" and mainName ~= "" and getService("Players"):FindFirstChild(mainName)
+			local mainRoot = mainPlr and mainPlr.Character and mainPlr.Character:FindFirstChild("HumanoidRootPart")
+			local mainField = mainRoot and getFieldAt(mainRoot.Position)
+			if mainField and availableFields[mainField.Name] and state.kcRoboField and mainField.Name ~= state.kcRoboField then
+				local nearHive = false
+				pcall(function()
+					nearHive = distanceTo(localPlayer.SpawnPos.Value.Position, true) < 30
+				end)
+				-- đang nộp mật ở tổ thì để nộp xong, còn lại ngắt ngay
+				if not nearHive and not state.stop and cfg.autofarm.enabled and threads:Get("Autofarm") then
+					logger.log("Alt Robo: " .. mainName .. " đã qua " .. mainField.Name .. ", đi theo ngay")
+					state.kcRoboField = mainField.Name
+					threads:Cancel("Autofarm")
+					stopMovement()
+					threads:Add("Autofarm", autofarmLoop)
+				end
+			end
+		end
+	end
+
 	state.kcRoboStep = function()
 		local misc = cfg.misc
+		if not threads:Get("kcRoboWatch") then
+			threads:Add("kcRoboWatch", state.kcRoboWatch)
+		end
 		closePopups()
 
 		if misc.kcroboconvert ~= false and (cfg.convert.convertHoney or cfg.convert.convertHiveBalloon) and shouldConvert(true) then
@@ -74755,6 +74787,10 @@ end
 
 		setField(state.kcRoboField)
 		reportStatus(1, currentFieldName)
+		if misc.kcrobotween and getFieldAt(getRootPart().Position) ~= currentField then
+			-- bay thẳng tới field của main (nhanh hơn đi bộ nhiều)
+			tweenTo(position + Vector3.new(0, (currentFieldName == "Coconut Field" or currentFieldName == "Stump Field") and 16 or 9, currentFieldName == "Coconut Field" and -10 or 0))
+		end
 		goToField()
 
 		if cfg.autofarm.autosprinkler and farmState.field ~= currentFieldName then
@@ -76190,6 +76226,7 @@ which bees and get all 3 targets if
 				end, "misc", "kcrobomain", { Start = "None" })
 				roboFolder.AddSwitch("Đứng gần acc main", nil, "misc", "kcrobostick", { Tooltip = "Bật: farm quanh chỗ main đang đứng. Tắt: farm khắp field của main." })
 				roboFolder.AddSlider("Khoảng cách tới main (stud)", nil, 10, 60, "misc", "kcroborange", { Left = true })
+				roboFolder.AddSwitch("Bay tới field của main (Tween)", nil, "misc", "kcrobotween", { Tooltip = "Main đổi field thì acc phụ bay thẳng tới (nhanh hơn đi bộ nhiều). Tắt: đi theo cách đã chọn ở Movement." })
 				roboFolder.AddSwitch("Nộp mật khi đầy túi", nil, "misc", "kcroboconvert", { Tooltip = "Tắt: không bao giờ về tổ, đứng buff field liên tục (ong vẫn dùng kỹ năng nhưng không thu thêm phấn)." })
 				roboReady = true
 			end
