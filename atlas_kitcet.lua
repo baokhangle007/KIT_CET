@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b80" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b81" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -74722,7 +74722,7 @@ do
    syncSwitch("Destroy Textures", true, cfg.antilag, "textures")
    syncSwitch("Destroy Decorations", true, cfg.antilag, "decorations")
    syncSwitch("Disable 3D Rendering", false, cfg.antilag, "norender")
-   syncSwitch("Hide Other Players", true, cfg.antilag, "players")
+   syncSwitch("Hide Other Players", false, cfg.antilag, "players")
    syncSwitch("Hide BSS UI", false, cfg.antilag, "bssui")
    syncSwitch("Anti Lag", true, cfg.antilag, "main")
 
@@ -75975,6 +75975,11 @@ do
 	state.config=filename:gsub("%.json$","")
 	local loaded=configStore:Read("atlas/"..filename)
 	if loaded then mergeTable(cfg,loaded) end
+	-- KIT_CET: Đồ họa thấp từng tự bật "Ẩn người chơi khác" và lưu vào config -> tắt 1 lần (bật lại tay được)
+	if type(cfg.antilag) == "table" and not cfg.antilag.kcplayersoffv1 then
+		cfg.antilag.kcplayersoffv1 = true
+		cfg.antilag.players = false
+	end
 	-- KIT_CET: Blue Playbook từng tự bật nhiều kiểu farm/xoay mặt và ghi vào config (Farm Under Balloons, Bubbles, Face Center...)
 	-- -> nhân vật chạy theo bong bóng/mây/vào góc, đi khựng từng nhịp. Trả các mục này về mặc định Atlas 1 lần.
 	if not (cfg.vars and cfg.vars.kcfarmresetv1) then
@@ -81356,7 +81361,7 @@ Are you sure you want to enable it?]])
 					{ "Hide Bees", "bees" },
 					{ "Destroy Textures", "textures" },
 					{ "Destroy Decorations", "decorations" },
-					{ "Hide Other Players", "players" },
+					-- KIT_CET: không bật Hide Other Players (người dùng muốn vẫn thấy người chơi; Follow / Alt Robo cũng cần thấy acc main)
 					{ "Anti Lag", "main" },
 				}
 				-- Xoá hẳn (giải phóng RAM), không chỉ ẩn
@@ -81483,6 +81488,11 @@ Are you sure you want to enable it?]])
 					local collectibles = workspace:FindFirstChild("Collectibles")
 					if collectibles and part:IsDescendantOf(collectibles) then return end
 					if part:FindFirstAncestor("AtlasQOLMarker") then return end
+					do -- KIT_CET: không ẩn nhân vật của người chơi khác
+						local top = part
+						while top.Parent and top.Parent ~= workspace do top = top.Parent end
+						if top:IsA("Model") and getService("Players"):GetPlayerFromCharacter(top) then return end
+					end
 
 					local n = #superCull.list + 1
 					superCull.list[n] = part
