@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b76" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b77" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -9555,9 +9555,15 @@ local function findPath(from, to, useCannon, nodes, links)
 	raycastParams.FilterDescendantsInstances = { workspace.Map, filterList, workspace.Gates }
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
 
+	local kcAnyNode, kcAnyDist = nil, 150
 	for k, nodePosition in pairs(nodePositions) do
 		local magnitude = (from - nodePosition).magnitude
 		local magnitude2 = (to - nodePosition).magnitude
+
+		if magnitude < kcAnyDist then
+			kcAnyDist = magnitude
+			kcAnyNode = k
+		end
 
 		if not (not (magnitude < huge) or not (magnitude < 100) or workspace:Raycast(from, nodePosition - from, raycastParams)) then
 			huge = magnitude
@@ -9570,6 +9576,10 @@ local function findPath(from, to, useCannon, nodes, links)
 		end
 	end
 
+	if not startNode and cfg.vars.kcpath ~= false then
+		startNode = kcAnyNode -- KIT_CET: không có điểm nào "nhìn thấy" -> lấy điểm gần nhất, kẹt thì phần gỡ kẹt lo
+	end
+
 	if not startNode or not goalNode then
 		return
 	end
@@ -9579,23 +9589,49 @@ local function findPath(from, to, useCannon, nodes, links)
 	local closedSet = {}
 	local cameFrom = {}
 	local huge3 = math.huge
+	-- KIT_CET: hàng đợi ưu tiên (binary heap) - trước đây mỗi bước quét hết open set -> tính đường dài bị giật
+	local kcHeap = { { magnitude, startNode } }
+	local function kcPush(f, node)
+		local heap = kcHeap
+		local i = #heap + 1
+		heap[i] = { f, node }
+		while i > 1 do
+			local p = i // 2
+			if heap[p][1] <= heap[i][1] then break end
+			heap[p], heap[i] = heap[i], heap[p]
+			i = p
+		end
+	end
+	local function kcPop()
+		local heap = kcHeap
+		local top = heap[1]
+		local last = table.remove(heap)
+		if #heap > 0 then
+			heap[1] = last
+			local i, n = 1, #heap
+			while true do
+				local l, r, s = i * 2, i * 2 + 1, i
+				if l <= n and heap[l][1] < heap[s][1] then s = l end
+				if r <= n and heap[r][1] < heap[s][1] then s = r end
+				if s == i then break end
+				heap[s], heap[i] = heap[i], heap[s]
+				i = s
+			end
+		end
+		return top
+	end
 
 	while true do
 		local currentNode = nil
 		local currentG = nil
 		local currentH = nil
-		local huge4 = math.huge
 
-		for k, openEntry in pairs(openSet) do
-			local entryG = openEntry[1]
-			local entryH = openEntry[2]
-			local entryF = openEntry[3]
-
-			if entryF < huge4 then
-				currentNode = k
-				currentG = entryG
-				currentH = entryH
-				huge4 = entryF
+		while #kcHeap > 0 do
+			local top = kcPop()
+			local entry = openSet[top[2]]
+			if entry and entry[3] == top[1] then
+				currentNode, currentG, currentH = top[2], entry[1], entry[2]
+				break
 			end
 		end
 
@@ -9631,10 +9667,12 @@ local function findPath(from, to, useCannon, nodes, links)
 					local v92 = newCost
 					local magnitude2 = useCannon and 0 or (neighborPosition - goalPosition).magnitude
 					openSet[k] = { v92, magnitude2, v92 + magnitude2 }
+					kcPush(v92 + magnitude2, k)
 					cameFrom[k] = { parent = currentNode, connection = link }
 				elseif newCost < openSet[k][1] then
 					openSet[k][1] = newCost
 					openSet[k][3] = newCost + openSet[k][2]
+					kcPush(openSet[k][3], k)
 					cameFrom[k] = { parent = currentNode, connection = link }
 				end
 			end
@@ -9911,6 +9949,103 @@ do
 		return ok and reached == true
 	end
 
+	-- KIT_CET: kiểm tra đi thẳng từ a tới b được không (có nền liên tục, không dốc/hố, thân người không vướng)
+	state.kcRayParams = function()
+		if state.kcRP and os.clock() - (state.kcRPt or 0) < 5 then
+			return state.kcRP
+		end
+		local ex = {}
+		for _, plr in ipairs(getService("Players"):GetPlayers()) do
+			if plr.Character then
+				table.insert(ex, plr.Character)
+			end
+		end
+		for _, name in ipairs({ "Bees", "Collectibles", "Particles", "Monsters", "Balloons", "NPCBees" }) do
+			local folder = workspace:FindFirstChild(name)
+			if folder then
+				table.insert(ex, folder)
+			end
+		end
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.FilterDescendantsInstances = ex
+		pcall(function() rp.RespectCanCollide = true end)
+		state.kcRP, state.kcRPt = rp, os.clock()
+		return rp
+	end
+
+	state.kcClear = function(a, b)
+		local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+		local len = flat.Magnitude
+		if len < 1 then
+			return math.abs(b.Y - a.Y) < 4
+		end
+		if len > 110 then
+			return false
+		end
+		local rp = state.kcRayParams()
+		local down = Vector3.new(0, -24, 0)
+		local hitA = workspace:Raycast(a + Vector3.new(0, 4, 0), down, rp)
+		local hitB = workspace:Raycast(b + Vector3.new(0, 6, 0), down, rp)
+		if not hitA or not hitB then
+			return false
+		end
+		local ga, gb = hitA.Position.Y, hitB.Position.Y
+		local steps = math.max(1, math.ceil(len / 4))
+		local side = Vector3.new(-flat.Z, 0, flat.X).Unit * 1.3
+		local prev = Vector3.new(a.X, ga, a.Z)
+		for i = 1, steps do
+			local t = i / steps
+			local p = a:Lerp(b, t)
+			local hit = workspace:Raycast(Vector3.new(p.X, math.max(prev.Y, ga + (gb - ga) * t) + 6, p.Z), down, rp)
+			if not hit then
+				return false -- hố / mép rơi
+			end
+			local cur = Vector3.new(p.X, hit.Position.Y, p.Z)
+			if cur.Y - prev.Y > 2.1 or prev.Y - cur.Y > 5 then
+				return false -- bậc quá cao phải nhảy, hoặc rơi xuống quá sâu
+			end
+			for _, off in ipairs({ Vector3.new(0, 2.4, 0), Vector3.new(0, 2.4, 0) + side, Vector3.new(0, 2.4, 0) - side, Vector3.new(0, 4.6, 0) }) do
+				if workspace:Raycast(prev + off, cur - prev, rp) then
+					return false -- vướng tường / cây / hàng rào
+				end
+			end
+			prev = cur
+		end
+		return true
+	end
+
+	-- KIT_CET: rút gọn đường: bỏ các điểm lưới ở giữa nếu đi thẳng tới điểm xa hơn được (hết đi zig-zag theo lưới 13 stud)
+	state.kcSmooth = function(path, startPos)
+		local out, anchor, i, n, checks = {}, startPos, 1, #path, 0
+		while i <= n do
+			local wp = path[i]
+			if wp.Label ~= "" then
+				table.insert(out, wp)
+				anchor = wp.Position
+				i += 1
+			else
+				local best, j = i, i + 1
+				while j <= n and path[j].Label == "" do
+					checks += 1
+					if checks % 5 == 0 then
+						RunService.Heartbeat:Wait()
+					end
+					if state.kcClear(anchor, path[j].Position) then
+						best = j
+						j += 1
+					else
+						break
+					end
+				end
+				table.insert(out, path[best])
+				anchor = path[best].Position
+				i = best + 1
+			end
+		end
+		return out
+	end
+
 	local function travelTo(to, stepLabel)
 		threads.KcHold(stepLabel)
 		if getHumanoid().Health == 0 then
@@ -9921,6 +10056,10 @@ do
 		state.break1 = nil
 		local cannon = cfg.vars.cannon
 		local path = findPath(getRootPart().Position, to, cannon)
+
+		if not path and cfg.vars.kcpath ~= false and state.kcClear and state.kcClear(getRootPart().Position, to) then
+			path = { { Position = to, Label = "" } }
+		end
 
 		if not path and cfg.vars.kcpath ~= false and state.kcDetour then
 			logger.log("Không thấy đường trong bản đồ, thử Pathfinding", stepLabel and "(" .. stepLabel .. ")" or nil)
@@ -9939,6 +10078,13 @@ do
 			logger.warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
 			task.wait(1)
 			error("return", 0)
+		end
+
+		if cfg.vars.kcpath ~= false and state.kcSmooth and #path > 1 and os.clock() > (state.kcSmoothOff or 0) then
+			local okSmooth, smoothed = pcall(state.kcSmooth, path, getRootPart().Position)
+			if okSmooth and type(smoothed) == "table" and #smoothed > 0 then
+				path = smoothed
+			end
 		end
 
 		for _, waypoint in ipairs(path) do
@@ -10039,6 +10185,7 @@ do
 							getHumanoid():MoveTo(waypoint.Position)
 							kcPP, kcPT = getRootPart().Position, os.clock()
 						else
+							state.kcSmoothOff = os.clock() + 90 -- đường tắt vẫn kẹt -> 90s tới đi theo lưới như cũ
 							stopMovement()
 							return
 						end
@@ -79599,7 +79746,7 @@ rbcUpgradeFolder.AddSwitch("Auto Upgrade Thông Minh", nil, "rbc", "smartupgrade
 					setJumpPaths(n)
 				end, "vars", "jumpshortcuts")
 
-				Movement.AddSwitch("Tìm đường thông minh", nil, "vars", "kcpath", { Tooltip = "Kẹt thì nhảy / né / tìm đường vòng thay vì bỏ đường. Không phụ thuộc FPS. Tắt = đi như Atlas cũ." })
+				Movement.AddSwitch("Tìm đường thông minh", nil, "vars", "kcpath", { Tooltip = "Đi đường tắt khi đường thẳng trống, kẹt thì nhảy / né / tìm đường vòng. Không phụ thuộc FPS. Tắt = đi như Atlas cũ." })
 
 				controls["Use Red Cannon"] = cannonSwitch
 				local walkSpeedSlider = nil
