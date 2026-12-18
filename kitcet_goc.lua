@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g22" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g23" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -573,6 +573,11 @@ local cfg = {
 		rolldouble = false,
 		follow = false,
 		followfieldblacklist = false,
+		kcrobo = false,
+		kcrobomain = "None",
+		kcrobostick = true,
+		kcroborange = 25,
+		kcroboconvert = true,
 		bqbuy = false,
 		bqbuyconf = false,
 		dapperslots = 5,
@@ -74708,6 +74713,66 @@ end
 		end
 	end
 
+	-- KIT_CET: Alt Robo - acc phụ bỏ qua MỌI việc khác (quest, quái, puff, sprout, đồ chơi, planter...),
+	-- chỉ theo acc main tới field của main và farm ở đó (đứng gần main) để buff field cho main.
+	-- Không sửa cài đặt nào: tắt Alt Robo là mọi thứ chạy lại như cũ.
+	state.kcRoboStep = function()
+		local misc = cfg.misc
+		closePopups()
+
+		if misc.kcroboconvert ~= false and (cfg.convert.convertHoney or cfg.convert.convertHiveBalloon) and shouldConvert(true) then
+			if shouldConvert() then
+				convertHoney()
+			end
+			return
+		end
+
+		local mainName = tostring(misc.kcrobomain or "None")
+		local mainPlr = mainName ~= "" and mainName ~= "None" and getService("Players"):FindFirstChild(mainName) or nil
+		local mainRoot = mainPlr and mainPlr.Character and mainPlr.Character:FindFirstChild("HumanoidRootPart")
+		local mainField = mainRoot and getFieldAt(mainRoot.Position)
+
+		if mainField then
+			if availableFields[mainField.Name] then
+				if state.kcRoboField ~= mainField.Name then
+					logger.log("Alt Robo: theo " .. mainName .. " tới " .. mainField.Name)
+				end
+				state.kcRoboField = mainField.Name
+			elseif os.clock() - (state.kcRoboLockLog or 0) > 30 then
+				state.kcRoboLockLog = os.clock()
+				logger.warn("Alt Robo: " .. mainField.Name .. " chưa mở khoá cho acc này, ở lại field cũ")
+			end
+		end
+
+		if not state.kcRoboField then
+			if os.clock() - (state.kcRoboWaitLog or 0) > 15 then
+				state.kcRoboWaitLog = os.clock()
+				logger.log(mainPlr and ("Alt Robo: chờ " .. mainName .. " vào một field") or ("Alt Robo: không thấy acc main \"" .. mainName .. "\" trong server này"))
+			end
+			task.wait(1)
+			return
+		end
+
+		setField(state.kcRoboField)
+		reportStatus(1, currentFieldName)
+		goToField()
+
+		if cfg.autofarm.autosprinkler and farmState.field ~= currentFieldName then
+			farmState:Handle()
+		end
+
+		if cfg.combat.avoidmobs then
+			getAggroMobs()
+		end
+
+		local opts = { loot = true }
+		if misc.kcrobostick ~= false and mainRoot and getFieldAt(mainRoot.Position) == currentField then
+			opts.origin = Vector3.new(mainRoot.Position.X, getRootPart().Position.Y, mainRoot.Position.Z)
+			opts.range = math.clamp(tonumber(misc.kcroborange) or 25, 10, 60)
+		end
+		farmStep(opts)
+	end
+
 	autofarmLoop = function()
 		while RunService.Heartbeat:Wait() do
 			if not state.stop and not state.fasttween and not state.hiveProgression.busy and not state.amuletProgression.busy then
@@ -74721,6 +74786,10 @@ end
 				end
 
 				local n, O = pcall(function()
+					if cfg.misc.kcrobo and state.kcRoboStep then
+						state.kcRoboStep()
+						return
+					end
 					if state.bluePlaybook then pcall(function() state.bluePlaybook:Evaluate(false) end) end
 					if not (state.roboRepair and state.roboRepair:IsActive()) and not (state.sproutHop and state.sproutHop:IsActive()) and not (state.viciousHop and state.viciousHop:IsActive()) and (state.hiveProgression.treasureQueued or not state.amuletProgression:Step()) then state.hiveProgression:Step() end
 					if not (state.sproutHop and state.sproutHop:IsActive()) and not (state.viciousHop and state.viciousHop:IsActive()) and not (state.roboRepair and state.roboRepair:IsActive() and not state.roboRepair.puffNeeded) and puffChase.findOverride() then
@@ -76055,7 +76124,7 @@ which bees and get all 3 targets if
 				end
 				threads:Add("puffoverride", function()
 					while task.wait(0.5) do
-						if not cfg.puffshrooms.enabled or not cfg.autofarm.enabled or state.stop then
+						if not cfg.puffshrooms.enabled or not cfg.autofarm.enabled or state.stop or cfg.misc.kcrobo then
 							continue
 						end
 						local previous = puffChase.overrideTarget
@@ -76086,6 +76155,39 @@ which bees and get all 3 targets if
 			followFolder.AddLabel("This will not work if hide other players is enabled")
 			followFolder.AddDropdown("Follow Player", "Players", nil, nil, "misc", "follow", { Start = "None" })
 			followFolder.AddDropdown("Allowed Fields", availableFields, true, nil, "misc", "followfieldblacklist", { Field = true, Multiple = true, Blacklist = true })
+			do
+				-- KIT_CET: Alt Robo
+				local roboFolder = controls.farming.AddFolder("Alt Robo (theo acc main)", true)
+				roboFolder.AddLabel("Bật trên ACC PHỤ: bỏ qua mọi việc khác (quest, quái, puff, sprout, đồ chơi, planter...), chỉ theo acc main tới field của main và farm ở đó để buff field.\nKhông sửa cài đặt nào - tắt là chạy lại như cũ. Nên tắt các chức năng Hop server trên acc phụ.")
+				local roboReady = false
+				local function roboRestart()
+					if not roboReady then return end
+					state.kcRoboField = nil
+					if threads:Get("Autofarm") then
+						threads:Cancel("Autofarm")
+						stopMovement()
+					end
+					if cfg.misc.kcrobo and controls["Autofarm"] and not cfg.autofarm.enabled then
+						pcall(controls["Autofarm"].Set, true) -- Robo chạy trong vòng Autofarm
+					end
+					if not state.stop and cfg.autofarm.enabled and not threads:Get("Autofarm") then
+						threads:Add("Autofarm", autofarmLoop)
+					end
+				end
+				roboFolder.AddSwitch("Bật Alt Robo", function(v)
+					roboRestart()
+					if roboReady then
+						ui.Notify("Alt Robo", v and ("Đang theo " .. tostring(cfg.misc.kcrobomain) .. ". Các việc khác tạm bỏ qua.") or "Đã tắt, farm lại như bình thường.")
+					end
+				end, "misc", "kcrobo")
+				roboFolder.AddDropdown("Acc main", "Players", nil, function()
+					state.kcRoboField = nil
+				end, "misc", "kcrobomain", { Start = "None" })
+				roboFolder.AddSwitch("Đứng gần acc main", nil, "misc", "kcrobostick", { Tooltip = "Bật: farm quanh chỗ main đang đứng. Tắt: farm khắp field của main." })
+				roboFolder.AddSlider("Khoảng cách tới main (stud)", nil, 10, 60, "misc", "kcroborange", { Left = true })
+				roboFolder.AddSwitch("Nộp mật khi đầy túi", nil, "misc", "kcroboconvert", { Tooltip = "Tắt: không bao giờ về tổ, đứng buff field liên tục (ong vẫn dùng kỹ năng nhưng không thu thêm phấn)." })
+				roboReady = true
+			end
 			controls["Farm Badges"] = Badges.AddSwitch("Farm Badges", nil, "autofarm", "farmbadges")
 			Badges.AddSwitch("Auto Claim Badges", nil, "autofarm", "badgesclaim")
 			Badges.AddDropdown("Allowed Badges", availableFields, true, nil, "autofarm", "badgebl", { Field = true, Multiple = true, Blacklist = true })
