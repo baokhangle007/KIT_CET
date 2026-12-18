@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g17" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g18" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -260,6 +260,7 @@ local cfg = {
 		movement = "Walk",
 		tweenspeed = 6,
 		jumpshortcuts = false,
+		kcpath = true,
 		cannon = false,
 	},
 	autofarm = {
@@ -9429,17 +9430,22 @@ local function findPath(from, to, useCannon, nodes, links)
 	local goalNode = nil
 	local huge = math.huge
 	local huge2 = math.huge
-	local filterList = {}
-	local Leaderboards = workspace:FindFirstChild("Leaderboards")
+	-- KIT_CET: lưu tạm danh sách vật cản 60s (trước đây mỗi lần đi đều quét hết workspace.Decorations -> giật lúc bắt đầu đi)
+	local filterList = cfg.vars.kcpath ~= false and state.kcPathFilter
+	if not filterList or os.clock() - (state.kcPathFilterT or 0) > 60 then
+		filterList = {}
+		local Leaderboards = workspace:FindFirstChild("Leaderboards")
 
-	if Leaderboards then
-		table.insert(filterList, Leaderboards)
-	end
-
-	for _, descendant in pairs(workspace.Decorations:GetDescendants()) do
-		if descendant:IsA("Model") then
-			table.insert(filterList, descendant)
+		if Leaderboards then
+			table.insert(filterList, Leaderboards)
 		end
+
+		for _, descendant in pairs(workspace.Decorations:GetDescendants()) do
+			if descendant:IsA("Model") then
+				table.insert(filterList, descendant)
+			end
+		end
+		state.kcPathFilter, state.kcPathFilterT = filterList, os.clock()
 	end
 
 	local raycastParams = RaycastParams.new()
@@ -9751,6 +9757,55 @@ do
 		end
 	end
 
+	-- KIT_CET: đường vòng bằng PathfindingService của Roblox, chỉ dùng khi đường cũ bị kẹt hoặc không tìm thấy đường
+	state.kcDetour = function(target, maxTime)
+		local ok, reached = pcall(function()
+			local root = getRootPart()
+			local humanoid = getHumanoid()
+			if not root or not humanoid or humanoid.Health <= 0 or (root.Position - target).Magnitude > 600 then
+				return false
+			end
+			local pfPath = game:GetService("PathfindingService"):CreatePath({ AgentRadius = 2.5, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 8 })
+			pfPath:ComputeAsync(root.Position, target)
+			if pfPath.Status ~= Enum.PathStatus.Success then
+				return false
+			end
+			local wps = pfPath:GetWaypoints()
+			local started = os.clock()
+			local limit = maxTime or 15
+			for i = 2, #wps do
+				local wp = wps[i]
+				if state.break1 or humanoid.Health <= 0 or os.clock() - started > limit then
+					return false
+				end
+				if wp.Action == Enum.PathWaypointAction.Jump then
+					disableJumpRequests()
+				end
+				humanoid:MoveTo(wp.Position)
+				local t0, pp, pt = os.clock(), root.Position, os.clock()
+				while distanceTo(wp.Position, true) > 3 do
+					RunService.Heartbeat:Wait()
+					local now = os.clock()
+					if humanoid.Health <= 0 or state.break1 or now - started > limit then
+						return false
+					end
+					if (root.Position - pp).Magnitude > 1 then
+						pp, pt = root.Position, now
+					elseif now - pt > 0.8 then
+						if now - t0 > 4 then
+							return false
+						end
+						disableJumpRequests()
+						humanoid:MoveTo(wp.Position)
+						pt = now
+					end
+				end
+			end
+			return distanceTo(target, true) < 8
+		end)
+		return ok and reached == true
+	end
+
 	local function travelTo(to, stepLabel)
 		if getHumanoid().Health == 0 then
 			error("return", 0)
@@ -9760,6 +9815,13 @@ do
 		state.break1 = nil
 		local cannon = cfg.vars.cannon
 		local path = findPath(getRootPart().Position, to, cannon)
+
+		if not path and cfg.vars.kcpath ~= false and state.kcDetour then
+			logger.log("Không thấy đường trong bản đồ, thử Pathfinding", stepLabel and "(" .. stepLabel .. ")" or nil)
+			if state.kcDetour(to, 20) then
+				return
+			end
+		end
 
 		if not path and distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9 then
 			logger.warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
@@ -9827,23 +9889,67 @@ do
 			end
 
 			getHumanoid():MoveTo(waypoint.Position)
+			local kcSmart = cfg.vars.kcpath ~= false
+			local kcPP, kcPT, kcRe, kcTry, kcDet = getRootPart().Position, os.clock(), os.clock(), 0, false
 
 			while distanceTo(waypoint.Position, true) > 4 do
 				if not RunService.Heartbeat:Wait() then
 					break
 				end
 
-				if not (distanceTo(position2) < 0.1) then
-					stuckTime = 0
-				else
-					stuckTime += RunService.Heartbeat:Wait()
-					if stuckTime > 0.1 then
-						stopMovement()
-						return
+				if kcSmart then
+					-- KIT_CET: tính kẹt theo thời gian (đi < 1.5 stud trong 0.7s) chứ không theo từng khung hình.
+					-- Bản cũ: mỗi khung đi < 0.1 stud là bỏ đường -> FPS cao / mở khoá FPS bị "Failed to move" liên tục.
+					local now = os.clock()
+					local rootPos = getRootPart().Position
+					if getHumanoid().Health <= 0 or state.break1 then
+						break
 					end
-				end
+					if now - kcRe > 1.5 then
+						kcRe = now
+						getHumanoid():MoveTo(waypoint.Position) -- MoveTo của Roblox tự dừng sau 8 giây
+					end
+					if (rootPos - kcPP).Magnitude > 1.5 then
+						kcPP, kcPT = rootPos, now
+					elseif now - kcPT > 0.7 then
+						kcTry += 1
+						kcPP, kcPT = rootPos, now
+						if kcTry == 1 or kcTry == 3 then
+							disableJumpRequests() -- nhảy qua vật cản thấp
+							getHumanoid():MoveTo(waypoint.Position)
+						elseif kcTry == 2 then
+							local dir = (waypoint.Position - rootPos) * Vector3.new(1, 0, 1)
+							if dir.Magnitude > 0.1 then
+								getHumanoid():MoveTo(rootPos + Vector3.new(-dir.Z, 0, dir.X).Unit * (math.random() < 0.5 and -6 or 6)) -- bước né sang ngang
+								task.wait(0.45)
+							end
+							getHumanoid():MoveTo(waypoint.Position)
+						elseif not kcDet then
+							kcDet = true
+							logger.log("Kẹt trên đường, thử đường vòng (Pathfinding)", stepLabel and "(" .. stepLabel .. ")" or nil)
+							if state.kcDetour and state.kcDetour(waypoint.Position, 12) then
+								kcTry = 0
+							end
+							getHumanoid():MoveTo(waypoint.Position)
+							kcPP, kcPT = getRootPart().Position, os.clock()
+						else
+							stopMovement()
+							return
+						end
+					end
+				else
+					if not (distanceTo(position2) < 0.1) then
+						stuckTime = 0
+					else
+						stuckTime += RunService.Heartbeat:Wait()
+						if stuckTime > 0.1 then
+							stopMovement()
+							return
+						end
+					end
 
-				position2 = getRootPart().Position
+					position2 = getRootPart().Position
+				end
 			end
 		end
 	end
@@ -78186,6 +78292,8 @@ more accurate dodging]],
 				jumpSwitch = Movement.AddSwitch("Use Jump Shortcuts", function(n)
 					setJumpPaths(n)
 				end, "vars", "jumpshortcuts")
+
+				Movement.AddSwitch("Tìm đường thông minh", nil, "vars", "kcpath", { Tooltip = "Kẹt thì nhảy / né / tìm đường vòng thay vì bỏ đường. Không phụ thuộc FPS. Tắt = đi như Atlas cũ." })
 
 				controls["Use Red Cannon"] = cannonSwitch
 				local walkSpeedSlider = nil
