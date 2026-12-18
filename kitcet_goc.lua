@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g18" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g19" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -78479,7 +78479,7 @@ more accurate dodging]],
 				Settings.AddHorizontalAlignment(10)
 
 				Settings.AddDropdown("Create Config", { "Default", "Blue", "Red" }, nil, function(presetType)
-					local fileName = "Preset 1.json"
+					local fileName = "Config 1.json" -- KIT_CET: không dùng tên "Preset 1" (tên đó bị đổi sang config riêng của acc khi khởi động)
 
 					while isfile("atlas/" .. fileName) do
 						fileName = string.gsub(fileName, "%d", function(n)
@@ -78515,7 +78515,9 @@ more accurate dodging]],
 							return
 						end
 
-						local fileName = "Preset 1.json"
+						-- KIT_CET: trước đây lần nhập đầu tiên được lưu tên "Preset 1" -> lần chạy sau script tự đổi sang config riêng của acc
+						-- (mọi thứ tắt) nên config nhập vào bị mất, Auto Dig... tắt lại. Giờ lưu tên "Import N" và tải ngay.
+						local fileName = "Import 1.json"
 
 						while isfile("atlas/" .. fileName) do
 							fileName = string.gsub(fileName, "%d", function(n)
@@ -78532,6 +78534,12 @@ more accurate dodging]],
 						add(baseName)
 						configStore:Write("atlas/" .. fileName,result)
 						ui.Notify("Config", "Imported config as " .. string.gsub(fileName, ".json", ""))
+						ui.Notify("Config", "Đang tải config vừa nhập (" .. string.gsub(fileName, ".json", "") .. ") cho acc này...")
+						task.delay(1.5, function()
+							saveConfig()
+							_G.AtlasByBlubRequestedConfig = fileName
+							loadstring(game:HttpGet("https://raw.githubusercontent.com/baokhangle007/KIT_CET/main/kitcet_goc.lua"))()
+						end)
 					end
 				end, nil, nil, { Clear = true, Size = 200 })
 
