@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g20" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g21" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -9820,15 +9820,16 @@ do
 					disableJumpRequests()
 				end
 				humanoid:MoveTo(wp.Position)
-				local t0, pp, pt = os.clock(), root.Position, os.clock()
+				local t0, best, pt = os.clock(), distanceTo(wp.Position, true), os.clock()
 				while distanceTo(wp.Position, true) > 3 do
 					RunService.Heartbeat:Wait()
 					local now = os.clock()
 					if humanoid.Health <= 0 or state.break1 or now - started > limit then
 						return false
 					end
-					if (root.Position - pp).Magnitude > 1 then
-						pp, pt = root.Position, now
+					local d = distanceTo(wp.Position, true)
+					if d < best - 0.8 then
+						best, pt = d, now -- chỉ tính là tiến khi lại gần điểm hơn
 					elseif now - pt > 0.8 then
 						if now - t0 > 4 then
 							return false
@@ -10036,7 +10037,7 @@ do
 
 			getHumanoid():MoveTo(waypoint.Position)
 			local kcSmart = cfg.vars.kcpath ~= false
-			local kcPP, kcPT, kcRe, kcTry, kcDet = getRootPart().Position, os.clock(), os.clock(), 0, false
+			local kcBest, kcPT, kcRe, kcTry, kcDet = distanceTo(waypoint.Position, true), os.clock(), os.clock(), 0, false
 
 			while distanceTo(waypoint.Position, true) > 4 do
 				if not RunService.Heartbeat:Wait() then
@@ -10044,8 +10045,9 @@ do
 				end
 
 				if kcSmart then
-					-- KIT_CET: tính kẹt theo thời gian (đi < 1.5 stud trong 0.7s) chứ không theo từng khung hình.
-					-- Bản cũ: mỗi khung đi < 0.1 stud là bỏ đường -> FPS cao / mở khoá FPS bị "Failed to move" liên tục.
+					-- KIT_CET: tính kẹt theo thời gian chứ không theo từng khung hình (bản cũ: mỗi khung đi < 0.1 stud là bỏ đường
+					-- -> FPS cao / mở khoá FPS bị "Failed to move"). Chỉ tính là "đang đi" khi LẠI GẦN điểm cần tới hơn trước ít nhất 1 stud,
+					-- nên trượt dọc tường hay lắc qua lại tại chỗ cũng bị coi là kẹt (giống KitCetNavigator).
 					local now = os.clock()
 					local rootPos = getRootPart().Position
 					if getHumanoid().Health <= 0 or state.break1 then
@@ -10055,11 +10057,12 @@ do
 						kcRe = now
 						getHumanoid():MoveTo(waypoint.Position) -- MoveTo của Roblox tự dừng sau 8 giây
 					end
-					if (rootPos - kcPP).Magnitude > 1.5 then
-						kcPP, kcPT = rootPos, now
-					elseif now - kcPT > 0.7 then
+					local kcDist = distanceTo(waypoint.Position, true)
+					if kcDist < kcBest - 1 then
+						kcBest, kcPT = kcDist, now
+					elseif now - kcPT > 0.8 then
 						kcTry += 1
-						kcPP, kcPT = rootPos, now
+						kcPT, kcBest = now, kcDist
 						if kcTry == 1 or kcTry == 3 then
 							disableJumpRequests() -- nhảy qua vật cản thấp
 							getHumanoid():MoveTo(waypoint.Position)
@@ -10070,6 +10073,7 @@ do
 								task.wait(0.45)
 							end
 							getHumanoid():MoveTo(waypoint.Position)
+							kcPT, kcBest = os.clock(), distanceTo(waypoint.Position, true) -- né xong tính lại từ chỗ mới
 						elseif not kcDet then
 							kcDet = true
 							logger.log("Kẹt trên đường, thử đường vòng (Pathfinding)", stepLabel and "(" .. stepLabel .. ")" or nil)
@@ -10077,7 +10081,7 @@ do
 								kcTry = 0
 							end
 							getHumanoid():MoveTo(waypoint.Position)
-							kcPP, kcPT = getRootPart().Position, os.clock()
+							kcPT, kcBest = os.clock(), distanceTo(waypoint.Position, true)
 						else
 							state.kcSmoothOff = os.clock() + 90 -- đường tắt vẫn kẹt -> 90s tới đi theo lưới như cũ
 							stopMovement()
