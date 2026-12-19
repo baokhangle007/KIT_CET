@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "g25" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "g26" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -1476,12 +1476,16 @@ end
 
 local mergeTable
 
-mergeTable = function(target, source)
+mergeTable = function(target, source, depth)
+	depth=depth or 0
 	if type(source)~="table" then return target end
 	for key,value in pairs(source) do
 		if type(value)=="table" then
-			if type(target[key])~="table" or next(value)==nil then target[key]={} end
-			mergeTable(target[key],value)
+			-- Mục gốc rỗng vẫn cần mặc định. Danh sách con phải thay toàn bộ, không giữ đuôi cũ.
+			if type(target[key])~="table" or (depth>0 and (next(value)==nil or value[1]~=nil)) then
+				target[key]={}
+			end
+			mergeTable(target[key],value,depth+1)
 		else target[key]=value end
 	end
 	return target
@@ -1495,29 +1499,42 @@ function configStore:Clone(value)
 end
 function configStore:Read(path)
 	for _,candidate in ipairs({path,path..".bak"}) do
-		local ok,result=pcall(function() return HttpService:JSONDecode(readfile(candidate)) end)
+		local ok,result=pcall(function()
+			local text=readfile(candidate)
+			if not text:match("^%s*{") then return nil end
+			return HttpService:JSONDecode(text)
+		end)
 		if ok and type(result)=="table" then
 			local valid=true
 			for key,value in pairs(result) do
-				if type(key)~="string" or (type(cfg[key])=="table" and type(value)~="table") then valid=false;break end
+				if type(key)~="string" or (type(cfg[key])=="table" and type(value)~="table") then valid=false break end
 			end
 			if valid then return result end
 		end
 	end
 	local memory=_G.AtlasByBlubConfig
-	if memory and memory.path==path then return self:Clone(memory.value) end
+	if type(memory)=="table" and memory.path==path and type(memory.value)=="table" then return self:Clone(memory.value) end
 	return nil
 end
-function configStore:Write(path,value)
-	local encoded=HttpService:JSONEncode(value)
-	_G.AtlasByBlubConfig={path=path,value=self:Clone(value)}
+function configStore:Write(path,value,encoded)
+	encoded=encoded or HttpService:JSONEncode(value)
 	if not isfolder("atlas") then makefolder("atlas") end
-	-- A verified backup is written first, so an interrupted main write is recoverable.
-	writefile(path..".bak",encoded)
-	assert(readfile(path..".bak")==encoded,"Config backup verification failed")
-	writefile(path,encoded)
-	assert(readfile(path)==encoded,"Config write verification failed")
-	self.lastEncoded=encoded
+	-- Chỉ bỏ qua khi cả hai bản trên đĩa còn nguyên. Lịch sử riêng không thay đổi mốc lưu cấu hình.
+	local unchanged = value==cfg and self.lastPath==path and self.lastEncoded==encoded
+	local function verifiedWrite(file)
+		if unchanged then
+			local ok,data=pcall(readfile,file)
+			if ok and data==encoded then return end
+		end
+		writefile(file,encoded)
+		assert(readfile(file)==encoded,"Không xác minh được tệp "..file)
+	end
+	verifiedWrite(path..".bak")
+	verifiedWrite(path)
+	if value==cfg then
+		if not unchanged then _G.AtlasByBlubConfig={path=path,value=self:Clone(value)} end
+		self.lastEncoded,self.lastPath=encoded,path
+	end
 	return true
 end
 function configStore:OverlayCustom(target)
@@ -1529,23 +1546,71 @@ function configStore:OverlayCustom(target)
 	end
 	return target
 end
+-- KIT_CET: chỉ nhận tên tệp đơn, giữ chỗ cả khi chỉ còn bản sao lưu.
+function configStore:ValidName(name)
+	return type(name)=="string" and #name>0 and #name<=50
+		and name:lower()~="default" and not name:find('[%c/\\:*?"<>|]')
+		and not name:find("^%s") and not name:find("[%.%s]$")
+end
+function configStore:NextFile(prefix)
+	local n=1
+	while true do
+		local file=prefix.." "..n..".json"
+		if not isfile("atlas/"..file) and not isfile("atlas/"..file..".bak") then return file end
+		n+=1
+	end
+end
+function configStore:Rename(old,new,active)
+	assert(self:ValidName(old) and self:ValidName(new) and old:lower()~=new:lower(),"Tên không hợp lệ hoặc trùng tên")
+	local src,dst="atlas/"..old..".json","atlas/"..new..".json"
+	assert(not isfile(dst) and not isfile(dst..".bak"),"Tên đã được sử dụng")
+	local raw=readfile(src)
+	assert(type(HttpService:JSONDecode(raw))=="table","Config bị lỗi")
+	writefile(dst,raw)
+	assert(readfile(dst)==raw,"Không xác minh được bản sao")
+	if isfile(src..".bak") then
+		local backup=readfile(src..".bak")
+		writefile(dst..".bak",backup)
+		assert(readfile(dst..".bak")==backup,"Không xác minh được bản sao lưu")
+	end
+	if active then
+		local pointer="atlas-"..localPlayer.Name..".json"
+		writefile(pointer,new..".json")
+		assert(readfile(pointer)==new..".json","Không cập nhật được cấu hình khởi động")
+	end
+	delfile(src)
+	if isfile(src..".bak") then pcall(delfile,src..".bak") end
+end
 function configStore:Export(value)
 	local result=self:OverlayCustom(self:Clone(value))
+	result.discordctl=nil
 	result.webhook=type(result.webhook)=="table" and result.webhook or {}
 	for _,key in ipairs({"url","graphurl","key","disconnectid"}) do result.webhook[key]=nil end
 	return result
 end
 function configStore:Import(value)
 	assert(type(value)=="table","Config must be a JSON object")
+	local data={}
 	for key,item in pairs(value) do
 		assert(type(key)=="string","Config must be a JSON object")
-		if type(cfg[key])=="table" then assert(type(item)=="table","Invalid config section: "..key) end
+		if key~="webhook" and key~="discordctl" then
+			if type(cfg[key])=="table" then
+				assert(type(item)=="table" and item[1]==nil,"Invalid config section: "..key)
+			end
+			data[key]=item
+		end
 	end
 	local result=self:Clone(cfg)
-	mergeTable(result,value)
+	mergeTable(result,data)
 	self:OverlayCustom(result)
-	result.webhook=result.webhook or {}
-	for _,key in ipairs({"url","graphurl","key","disconnectid"}) do result.webhook[key]=cfg.webhook[key] end
+	-- Không nhập thông tin liên hệ và quyền điều khiển từ tệp được chia sẻ.
+	-- KIT_CET: Auto Playbook tự bật gần như mọi công tắc (farm, quest, đánh boss, giảm lag, planter...),
+	-- nên config nhập vào luôn để nó TẮT; muốn dùng thì tự bật lại ở tab Progression
+	self.importedPlaybookOff=false
+	if type(result.progression)=="table" and result.progression.autoplaybook then
+		result.progression.autoplaybook=false
+		self.importedPlaybookOff=true
+	end
 	return result
 end
 configStore.customKeys={
@@ -1555,20 +1620,24 @@ configStore.customKeys={
  progression={"amuletprogression","amuletant","amuletmoon","amuletstar","ssa","prefercolor","color","keepblue","giftedcounts","ungiftedcounts","giftedtype","ungiftedtype","giftedcount","ungiftedcount","jellybudget","jellyreserve","selectedcell","targettype","targetstatus","autolevel","level","catchup","levelcolor","prioritytypes","prioritylevels","celllevels","prioritytype","prioritylevel","treatbudget","treatreserve","cloud","cloudbudget","beans","beanbudget","vicious","giftedselection","ungiftedselection","priorityselection","viciousmin","viciousmax","stopviciousafterbuy","buytreats","buyjelly","buyjellyamount","buyjellymax","targetbuild","autoplaybook","pbpurchase","pbquests","pbcombat","pbtoys","pbhive","pbplanters","pbfarming"},
 	autofarm={"betterlineups","gooundersmiley","lineupbuffs"},
 	planters={"optimize"},
-	rbc={"autoglitter","avoidcrowds","betterrefreshflames","closecogmowers","closecogturrets","closeenemies","closeroundsonly","cloudminround","cloudreserve","cloudstalldelay","cloudvial","cloudvialmode","cloudvialrounds","combatdistance","enemyclearance","glitterfields","glitterhivecolor","glitterrounds","glitterstall","glittertrigger","goodcogupgrades","improveddodging","showmovementpanel","lowhealthretreat","outlinebrightness","outlinehue","outlineneon","outlinethickness","petalmargin","qolpuffalerts","qolpuffhighlight","qolrares","rainbowspeed","rainbowui","retreathealth","shorthops","smartlinks","linkthreshold","dodgetoxin","mechroundpriority","prioritybees","questpreferences","roundquests","smileydetour","starsawcogmowers","starsawcogturrets","stingerreserve","trackstarsaws","trailhue","uibrightness","uihue","uioutline","viewhitboxes","viewmovementtrail"},
+	rbc={"autoglitter","avoidcrowds","betterrefreshflames","closecogmowers","closecogturrets","closeenemies","closeroundsonly","cloudminround","cloudreserve","cloudstalldelay","cloudvial","cloudvialmode","cloudvialrounds","combatdistance","enemyclearance","glitterfields","glitterhivecolor","glitterrounds","glitterstall","glittertrigger","goodcogupgrades","improveddodging","showmovementpanel","showupgradepanel","lowhealthretreat","outlinebrightness","outlinehue","outlineneon","outlinethickness","petalmargin","qolpuffalerts","qolpuffhighlight","qolrares","rainbowspeed","rainbowui","retreathealth","shorthops","smartlinks","linkthreshold","dodgetoxin","mechroundpriority","prioritybees","questpreferences","roundquests","smileydetour","starsawcogmowers","starsawcogturrets","stingerreserve","trackstarsaws","trailhue","uibrightness","uihue","uioutline","viewhitboxes","viewmovementtrail"},
 	webhook={"rbcgraph"},
 }
-local function saveConfig(cacheOnly)
+local function saveConfig(cacheOnly,encoded)
 	if not cfg or not state then return false end
 	if not cacheOnly and (not configStore.ready or not state.config) then return false end
 	local ok,err=pcall(function()
 		if cacheOnly then
 			writefile("atlascache-"..localPlayer.Name..".json",HttpService:JSONEncode(cache))
 		else
-			configStore:Write("atlas/"..state.config..".json",cfg)
-			writefile("atlas-"..localPlayer.Name..".json",state.config..".json")
+			configStore:Write("atlas/"..state.config..".json",cfg,encoded)
+			local pointer="atlas-"..localPlayer.Name..".json"
+			local found,current=pcall(readfile,pointer)
+			if not found or current~=state.config..".json" then writefile(pointer,state.config..".json") end
+			configStore.sliderDirty=false
 		end
 	end)
+	if not cacheOnly then configStore.retrySave=not ok end
 	if not ok and os.clock()-configStore.lastError>10 then
 		configStore.lastError=os.clock()
 		warn("KIT_CET: settings could not be saved: "..tostring(err))
@@ -1576,6 +1645,29 @@ local function saveConfig(cacheOnly)
 	return ok
 end
 _G.AtlasByBlubFlush=function() return saveConfig() end
+
+function configStore:StartAutoSave()
+	-- Khởi động muộn sau bộ hẹn giờ dự phòng vẫn chỉ được có một kết nối.
+	connections:Cancel("configautosave")
+	connections:Add("configautosave",RunService.Heartbeat:Connect(function()
+		if not cfg or not state or not self.ready or not state.config then return end
+		local now=os.clock()
+		if self.checked and now-self.checked<0.5 then return end
+		self.checked=now
+		local ok,encoded=pcall(HttpService.JSONEncode,HttpService,cfg)
+		if not ok then
+			if now-self.lastError>10 then
+				self.lastError=now
+				warn("KIT_CET: không thể mã hóa cấu hình")
+			end
+			return
+		end
+		if self.retrySave or encoded~=self.lastEncoded or self.lastPath~="atlas/"..state.config..".json" then
+			saveConfig(false,encoded)
+		end
+	end))
+end
+
 
 local function waitForLanding()
 	local now = os.clock()
@@ -9430,174 +9522,189 @@ local jumpLinks = nil
 local handlers = {}
 
 local function findPath(from, to, useCannon, nodes, links)
-	local nodePositions = nodes or pathNodes
-	local nodeLinks = links or pathLinks
-	local startNode = nil
-	local goalNode = nil
-	local huge = math.huge
-	local huge2 = math.huge
-	-- KIT_CET: lưu tạm danh sách vật cản 60s (trước đây mỗi lần đi đều quét hết workspace.Decorations -> giật lúc bắt đầu đi)
-	local filterList = cfg.vars.kcpath ~= false and state.kcPathFilter
-	if not filterList or os.clock() - (state.kcPathFilterT or 0) > 60 then
-		filterList = {}
-		local Leaderboards = workspace:FindFirstChild("Leaderboards")
-
-		if Leaderboards then
-			table.insert(filterList, Leaderboards)
+	-- Không trộn lưới tạm với liên kết của bản đồ chính.
+	if (nodes == nil) ~= (links == nil) then return nil end
+	local nodePositions = if nodes == nil then pathNodes else nodes
+	local nodeLinks = if links == nil then pathLinks else links
+	if type(nodePositions) ~= "table" or type(nodeLinks) ~= "table" then return nil end
+	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then return nil end
+	local length = (from-to).Magnitude
+	if not (length < math.huge) then return nil end
+	if length < 0.001 then return {{Position=to,Label=""}} end
+	local enhanced = cfg.vars.kcpath ~= false
+	local startNode, goalNode
+	local startDist, goalDist = 100, math.huge
+	-- Chọn điểm gần nhất trước khi dò tia. Nếu đứng đúng tại nút thì không cần dựng bộ lọc.
+	for k, point in pairs(nodePositions) do
+		if typeof(point) ~= "Vector3" then continue end
+		local d = (from-point).Magnitude
+		if d < startDist then startNode,startDist = k,d end
+		local remaining = (to-point).Magnitude
+		if remaining < goalDist then goalNode,goalDist = k,remaining end
+		if startDist == 0 and goalDist == 0 then break end
+	end
+	if not startNode or not goalNode then return nil end
+	local kcNearest = startNode -- KIT_CET: dự phòng khi không có điểm nào nhìn thấy
+	if startDist > 0.001 then
+		local filter = state.kcPathFilter
+		local decor = workspace:FindFirstChild("Decorations")
+		local now = os.clock()
+		if not filter or state.kcPathDecor ~= decor or now-(state.kcPathFilterT or 0)>60 then
+			filter = {}
+			if decor then
+				for _,obj in ipairs(decor:GetDescendants()) do
+					if not obj:IsA("Model") then continue end
+					local parent = obj.Parent
+					while parent and parent ~= decor and not parent:IsA("Model") do parent = parent.Parent end
+					if parent == decor then table.insert(filter,obj) end
+				end
+			end
+			state.kcPathFilter,state.kcPathFilterT,state.kcPathDecor = filter,now,decor
 		end
-
-		for _, descendant in pairs(workspace.Decorations:GetDescendants()) do
-			if descendant:IsA("Model") then
-				table.insert(filterList, descendant)
+		local obstacles = table.clone(filter)
+		for _,name in ipairs({"Map","Leaderboards","Gates"}) do
+			local group = workspace:FindFirstChild(name)
+			if group then table.insert(obstacles,group) end
+		end
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = obstacles
+		params.FilterType = Enum.RaycastFilterType.Include
+		if workspace:Raycast(from,nodePositions[startNode]-from,params) then
+			local blocked = startNode
+			startNode,startDist = nil,100
+			for k,point in pairs(nodePositions) do
+				if k == blocked or typeof(point) ~= "Vector3" then continue end
+				local d = (from-point).Magnitude
+				if d < startDist and not workspace:Raycast(from,point-from,params) then
+					startNode,startDist = k,d
+				end
+			end
+			if not startNode then
+				if not enhanced then return nil end
+				startNode = kcNearest -- KIT_CET: lấy điểm gần nhất, kẹt thì phần gỡ kẹt lo
 			end
 		end
-		state.kcPathFilter, state.kcPathFilterT = filterList, os.clock()
 	end
 
-	local raycastParams = RaycastParams.new()
-	raycastParams.FilterDescendantsInstances = { workspace.Map, filterList, workspace.Gates }
-	raycastParams.FilterType = Enum.RaycastFilterType.Include
-
-	local kcAnyNode, kcAnyDist = nil, 150
-	for k, nodePosition in pairs(nodePositions) do
-		local magnitude = (from - nodePosition).magnitude
-		local magnitude2 = (to - nodePosition).magnitude
-
-		if magnitude < kcAnyDist then
-			kcAnyDist = magnitude
-			kcAnyNode = k
-		end
-
-		if not (not (magnitude < huge) or not (magnitude < 100) or workspace:Raycast(from, nodePosition - from, raycastParams)) then
-			huge = magnitude
-			startNode = k
-		end
-
-		if magnitude2 < huge2 then
-			huge2 = magnitude2
-			goalNode = k
-		end
-	end
-
-	if not startNode and cfg.vars.kcpath ~= false then
-		startNode = kcAnyNode -- KIT_CET: không có điểm nào "nhìn thấy" -> lấy điểm gần nhất, kẹt thì phần gỡ kẹt lo
-	end
-
-	if not startNode or not goalNode then
-		return
-	end
-	local magnitude = (to - from).magnitude
+	-- A* khi chi phí là độ dài hình học, Dijkstra khi có cạnh chi phí ưu đãi.
+	local discounted = useCannon and length >= 300
 	local goalPosition = nodePositions[goalNode]
-	local openSet = { [startNode] = { 0, magnitude, magnitude } }
-	local closedSet = {}
-	local cameFrom = {}
-	local huge3 = math.huge
-	-- KIT_CET: hàng đợi ưu tiên (binary heap) - trước đây mỗi bước quét hết open set -> tính đường dài bị giật
-	local kcHeap = { { magnitude, startNode } }
-	local function kcPush(f, node)
-		local heap = kcHeap
-		local i = #heap + 1
-		heap[i] = { f, node }
+	local best = {[startNode]=0}
+	local closed,parents,labels = {},{},{}
+	-- Hai mảng song song để tránh cấp phát bảng cho mỗi lần thêm vào heap.
+	local heap,priority = {},{}
+	local function push(node,score)
+		local i = #heap+1
 		while i > 1 do
 			local p = i // 2
-			if heap[p][1] <= heap[i][1] then break end
-			heap[p], heap[i] = heap[i], heap[p]
+			local above = heap[p]
+			if priority[p] <= score then break end
+			heap[i],priority[i] = above,priority[p]
 			i = p
 		end
+		heap[i],priority[i] = node,score
 	end
-	local function kcPop()
-		local heap = kcHeap
-		local top = heap[1]
-		local last = table.remove(heap)
-		if #heap > 0 then
-			heap[1] = last
-			local i, n = 1, #heap
-			while true do
-				local l, r, s = i * 2, i * 2 + 1, i
-				if l <= n and heap[l][1] < heap[s][1] then s = l end
-				if r <= n and heap[r][1] < heap[s][1] then s = r end
-				if s == i then break end
-				heap[s], heap[i] = heap[i], heap[s]
-				i = s
+	local function pop()
+		local n = #heap
+		local top,last = heap[1],heap[n]
+		local topScore,score = priority[1],priority[n]
+		heap[n],priority[n] = nil,nil
+		if n > 1 then
+			local i = 1
+			while i*2 < n do
+				local j = i*2
+				if j+1 < n and priority[j+1] < priority[j] then j+=1 end
+				local below = heap[j]
+				if score <= priority[j] then break end
+				heap[i],priority[i] = below,priority[j]
+				i = j
 			end
+			heap[i],priority[i] = last,score
 		end
-		return top
+		return top,topScore
 	end
 
-	while true do
-		local currentNode = nil
-		local currentG = nil
-		local currentH = nil
-
-		while #kcHeap > 0 do
-			local top = kcPop()
-			local entry = openSet[top[2]]
-			if entry and entry[3] == top[1] then
-				currentNode, currentG, currentH = top[2], entry[1], entry[2]
-				break
-			end
-		end
-
-		if not currentNode then
-			return
-		end
-
-		if currentH < huge3 then
-			huge3 = currentH
-		end
-
-		openSet[currentNode] = nil
-		closedSet[currentNode] = true
-		if currentNode == goalNode then
+	local allowConnector = enhanced and nodes == nil and type(state.kcClear)=="function"
+	local blockedEnd = allowConnector and goalDist > 3 and not state.kcClear(goalPosition,to)
+	if blockedEnd and goalDist > 24 then return nil end
+	local heuristicGoal = blockedEnd and to or goalPosition
+	local found = nil
+	local candidates = {}
+	-- Duy trì bốn ứng viên gần đích có tổng chi phí nhỏ nhất, không sắp xếp toàn bộ bản đồ.
+	local function consider(id)
+		local d = (nodePositions[id]-to).Magnitude
+		if d > 24 or id == goalNode then return end
+		local score = best[id]+d
+		local i = #candidates+1
+		while i>1 and score<candidates[i-1].score do i-=1 end
+		if i>4 then return end
+		if #candidates==4 then candidates[4]=nil end
+		table.insert(candidates,i,{id=id,score=score})
+	end
+	push(startNode,0)
+	while #heap > 0 do
+		local current,rank = pop()
+		if closed[current] then continue end
+		local cost = best[current]
+		closed[current] = true
+		if not blockedEnd and current == goalNode then
+			found = current
 			break
 		end
-		local currentPosition = nodePositions[currentNode]
-
-		for k, link in pairs(nodeLinks[currentNode]) do
-			local neighborPosition = nodePositions[k]
-
-			if not closedSet[k] then
-				local baseCost = currentG
-				local newCost
-
-				if not useCannon or link.label == "" or link.label == "Jump" or link.label == "Jump1" or link.label == "CoconutJump" or link.label == "MultiJump" or link.label == "Drop" or link.label == "Wait" or (from - to).magnitude < 300 then
-					newCost = baseCost + (neighborPosition - currentPosition).magnitude
-				else
-					newCost = baseCost + (from - currentPosition).magnitude * 0.7
-				end
-
-				if not openSet[k] then
-					local v92 = newCost
-					local magnitude2 = useCannon and 0 or (neighborPosition - goalPosition).magnitude
-					openSet[k] = { v92, magnitude2, v92 + magnitude2 }
-					kcPush(v92 + magnitude2, k)
-					cameFrom[k] = { parent = currentNode, connection = link }
-				elseif newCost < openSet[k][1] then
-					openSet[k][1] = newCost
-					openSet[k][3] = newCost + openSet[k][2]
-					kcPush(openSet[k][3], k)
-					cameFrom[k] = { parent = currentNode, connection = link }
-				end
+		if blockedEnd then
+			if #candidates==4 and rank >= candidates[4].score then break end
+			consider(current)
+		end
+		local outgoing = nodeLinks[current]
+		if type(outgoing) ~= "table" then continue end
+		local here = nodePositions[current]
+		for neighbor,link in pairs(outgoing) do
+			if closed[neighbor] then continue end
+			local point = nodePositions[neighbor]
+			if typeof(point) ~= "Vector3" or type(link) ~= "table" then continue end
+			local label = link.label
+			if label == nil then label = "" end
+			if type(label) ~= "string" then continue end
+			local weight = (point-here).Magnitude
+			if discounted and label ~= "" and label ~= "Jump" and label ~= "Jump1"
+				and label ~= "CoconutJump" and label ~= "MultiJump" and label ~= "Drop" and label ~= "Wait" then
+				weight = (from-here).Magnitude*0.7
+			end
+			local candidate = cost+weight
+			if candidate < (best[neighbor] or math.huge) then
+				local h = discounted and 0 or (point-heuristicGoal).Magnitude
+				best[neighbor],parents[neighbor],labels[neighbor] = candidate,current,label
+				push(neighbor,candidate+h)
 			end
 		end
 	end
-
-	local pathPoints = {}
-	local parent = goalNode
-
-	while true do
-		local cameFromEntry = cameFrom[parent]
-
-		if not cameFromEntry then
-			break
-		else
-			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label })
-			parent = cameFromEntry.parent
+	if not found then
+		if not allowConnector then return nil end
+		if not blockedEnd then
+			for id in pairs(closed) do consider(id) end
 		end
+		for _,c in ipairs(candidates) do
+			if state.kcClear(nodePositions[c.id],to) then found = c.id break end
+		end
+		if not found then return nil end
 	end
 
-	table.insert(pathPoints, { Position = to, Label = "" })
-	return pathPoints
+	local points = {}
+	local node = found
+	while node ~= startNode do
+		if not parents[node] then return nil end
+		points[#points+1] = {Position=nodePositions[node],Label=labels[node]}
+		node = parents[node]
+	end
+	if startDist > 3 then points[#points+1] = {Position=nodePositions[startNode],Label=""} end
+	for i=1,#points//2 do
+		local j = #points-i+1
+		points[i],points[j] = points[j],points[i]
+	end
+	if #points == 0 or (points[#points].Position-to).Magnitude > 0.001 then
+		points[#points+1] = {Position=to,Label=""}
+	end
+	return points
 end
 
 local function walkTo(target, timeout, range)
@@ -9756,7 +9863,7 @@ do
 			error("return", 0)
 		end
 
-		if cfg.vars.tweenspeed > 40 then
+		if cfg.vars.tweenspeed > 40 then -- KIT_CET: như Atlas gốc, nhanh hơn 40 server hay kéo giật nhân vật về
 			cfg.vars.tweenspeed = 40
 		elseif cfg.vars.tweenspeed < 1 then
 			cfg.vars.tweenspeed = 1
@@ -9877,73 +9984,81 @@ do
 	end
 
 	state.kcClear = function(a, b)
+		if typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" then return false end
 		local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
 		local len = flat.Magnitude
-		if len < 1 then
-			return math.abs(b.Y - a.Y) < 4
-		end
-		if len > 110 then
-			return false
-		end
+		if not (len <= 110) or not (math.abs(b.Y-a.Y) < math.huge) then return false end
 		local rp = state.kcRayParams()
-		local down = Vector3.new(0, -24, 0)
-		local hitA = workspace:Raycast(a + Vector3.new(0, 4, 0), down, rp)
-		local hitB = workspace:Raycast(b + Vector3.new(0, 6, 0), down, rp)
-		if not hitA or not hitB then
-			return false
+		local down = Vector3.new(0,-12,0)
+		local function ground(p)
+			local hit = workspace:Raycast(p+Vector3.new(0,3,0),down,rp)
+			if not hit then return nil end
+			local y = hit.Position.Y
+			-- Loại bề mặt trên đầu và tầng nằm quá sâu bên dưới điểm gốc.
+			if y > p.Y+1 or p.Y-y > 7 then return nil end
+			return y
 		end
-		local ga, gb = hitA.Position.Y, hitB.Position.Y
-		local steps = math.max(1, math.ceil(len / 4))
-		local side = Vector3.new(-flat.Z, 0, flat.X).Unit * 1.3
-		local prev = Vector3.new(a.X, ga, a.Z)
-		for i = 1, steps do
-			local t = i / steps
-			local p = a:Lerp(b, t)
-			local hit = workspace:Raycast(Vector3.new(p.X, math.max(prev.Y, ga + (gb - ga) * t) + 6, p.Z), down, rp)
-			if not hit then
-				return false -- hố / mép rơi
+		local ga,gb = ground(a),ground(b)
+		if not ga or not gb then return false end
+		if len < 0.001 then return math.abs(a.Y-b.Y)<4 and math.abs(ga-gb)<1 end
+		local steps = math.max(1, math.ceil(len/3))
+		local side = Vector3.new(-flat.Z,0,flat.X).Unit*1.3
+		local waist = Vector3.new(0,2.4,0)
+		local probes = {Vector3.new(0,1,0),waist,waist+side,waist-side,Vector3.new(0,4.6,0)}
+		local foot = Vector3.new(0,2.2,0)
+		local support = Vector3.new(0,-4.7,0)
+		local prev = Vector3.new(a.X,ga,a.Z)
+		for i=1,steps do
+			local t = i/steps
+			local p = a:Lerp(b,t)
+			local y = gb
+			if i < steps then
+				local hit = workspace:Raycast(Vector3.new(p.X,prev.Y+3,p.Z),down,rp)
+				if not hit then return false end
+				y = hit.Position.Y
 			end
-			local cur = Vector3.new(p.X, hit.Position.Y, p.Z)
-			if cur.Y - prev.Y > 2.1 or prev.Y - cur.Y > 5 then
-				return false -- bậc quá cao phải nhảy, hoặc rơi xuống quá sâu
+			if y-prev.Y > 2.1 or prev.Y-y > 5 then return false end
+			local cur = Vector3.new(p.X,y,p.Z)
+			local delta = cur-prev
+			for _,off in ipairs(probes) do
+				if workspace:Raycast(prev+off,delta,rp) then return false end
 			end
-			for _, off in ipairs({ Vector3.new(0, 2.4, 0), Vector3.new(0, 2.4, 0) + side, Vector3.new(0, 2.4, 0) - side, Vector3.new(0, 4.6, 0) }) do
-				if workspace:Raycast(prev + off, cur - prev, rp) then
-					return false -- vướng tường / cây / hàng rào
-				end
+			if not workspace:Raycast(cur+foot+side,support,rp) or not workspace:Raycast(cur+foot-side,support,rp) then
+				return false
 			end
 			prev = cur
 		end
 		return true
 	end
 
-	-- KIT_CET: rút gọn đường: bỏ các điểm lưới ở giữa nếu đi thẳng tới điểm xa hơn được (hết đi zig-zag theo lưới 13 stud)
+	-- Thử đoạn xa nhất trước. Giới hạn số lần thử khi lối đi hẹp, không vượt qua nhãn hành động.
 	state.kcSmooth = function(path, startPos)
-		local out, anchor, i, n, checks = {}, startPos, 1, #path, 0
+		local out,anchor,i,n = {},startPos,1,#path
+		local work = 0
 		while i <= n do
-			local wp = path[i]
-			if wp.Label ~= "" then
-				table.insert(out, wp)
-				anchor = wp.Position
-				i += 1
-			else
-				local best, j = i, i + 1
-				while j <= n and path[j].Label == "" do
-					checks += 1
-					if checks % 5 == 0 then
-						RunService.Heartbeat:Wait()
-					end
-					if state.kcClear(anchor, path[j].Position) then
-						best = j
-						j += 1
-					else
-						break
-					end
+			local best = i
+			if path[i].Label == "" then
+				local last = i
+				while last < math.min(i+24,n) and path[last+1].Label == "" do
+					if (path[last+1].Position-anchor).Magnitude > 110 then break end
+					last += 1
 				end
-				table.insert(out, path[best])
-				anchor = path[best].Position
-				i = best + 1
+				local j = last
+				while j > i do
+					if work >= 60 then
+						RunService.Heartbeat:Wait()
+						work = 0
+						if state.break1 then return path end
+					end
+					local target = path[j].Position
+					work += math.max(1,math.ceil((target-anchor).Magnitude/3))
+					if state.kcClear(anchor,target) then best=j break end
+					j = i + (j-i)//2
+				end
 			end
+			out[#out+1] = path[best]
+			anchor = path[best].Position
+			i = best+1
 		end
 		return out
 	end
@@ -9969,13 +10084,8 @@ do
 			end
 		end
 
-		if not path and distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9 then
-			logger.warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
-			getHumanoid().Health = 0
-			localPlayer.CharacterAdded:Wait()
-			task.wait(1)
-			error("return", 0)
-		elseif not path then
+		-- Hết tuyến khả dụng: kết thúc lượt di chuyển, không đặt lại nhân vật.
+		if not path then
 			logger.warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
 			task.wait(1)
 			error("return", 0)
@@ -83133,13 +83243,7 @@ end
 
 			configStore.ready=true
 			saveConfig()
-			connections:Add("configautosave",RunService.Heartbeat:Connect(function()
-				if not cfg or not state or not configStore.ready then return end
-				if configStore.checked and os.clock()-configStore.checked<0.5 then return end
-				configStore.checked=os.clock()
-				local ok,encoded=pcall(HttpService.JSONEncode,HttpService,cfg)
-				if ok and encoded~=configStore.lastEncoded then saveConfig() end
-			end))
+			configStore:StartAutoSave()
 
 			return
 		end
