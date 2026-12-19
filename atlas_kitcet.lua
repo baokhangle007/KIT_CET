@@ -1,5 +1,5 @@
 _G.KitcetVersion = "1.1.0" -- KIT_CET: số phiên bản, chỉ đổi khi người dùng bảo
-_G.KitcetBuild = "b83" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
+_G.KitcetBuild = "b84" -- KIT_CET: số bản dựng nội bộ (tăng mỗi lần đẩy, dùng để làm mới bản lưu tạm)
 -- KIT_CET: giao diện mới bo tròn (chỉ tắt khi bấm nút "Dùng giao diện cũ" -> file kitcet_classic_v2.txt)
 _G.KitcetModernUI = true
 -- KIT_CET: đã bỏ chế độ giao diện cũ, luôn dùng giao diện mới
@@ -57256,7 +57256,15 @@ end
 
 		local function harvestPlanter(planterData)
 			reportStatus(3)
-			logger.log("Harvesting", planterData.name, "in", planterData.field)
+			logger.log("Harvesting", planterData.name, "in", planterData.field, (function() -- KIT_CET: ghi % lớn + nectar hiện có để dò lỗi nectar không lên
+				local ok, txt = pcall(function()
+					local pct = math.floor((planterData.percent and planterData.percent.Value or 0) * 100)
+					local key = planterInfo.optimizer.nectarForField(planterData.field)
+					local hrs = key and planterInfo.optimizer.hoursLeft(key, buffs.Nectar)
+					return "(" .. pct .. "%" .. (key and (", " .. key .. " " .. string.format("%.1f", hrs or 0) .. "h/24h") or "") .. (cfg.planters.optimize and ", Optimize" or "") .. ")"
+				end)
+				return ok and txt or ""
+			end)())
 			setField(planterData.field)
 			goToField()
 			walkTo(planterData.position, true, 5)
